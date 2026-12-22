@@ -5632,6 +5632,8 @@ function SessionModal({ session, nextNumber, existingLocations = [], onClose, on
               </label>
               <input
                 type="date"
+                min="2000-01-01"
+                max="9999-12-31"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
