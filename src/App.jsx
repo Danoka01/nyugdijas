@@ -5827,6 +5827,15 @@ function MatchModal({ session, match, games, onClose, onSave }) {
     [games]
   );
 
+  // Csak az adott alkalmon részt vevő klubtagok listája (a megszokott sorrendben)
+  const sessionMembers = useMemo(() => {
+    const attendees = Array.isArray(session?.attendees) ? session.attendees : [];
+    if (attendees.length === 0) return CLUB_MEMBERS;
+    const ordered = CLUB_MEMBERS.filter((m) => attendees.includes(m));
+    const extras = attendees.filter((m) => !CLUB_MEMBERS.includes(m));
+    return [...ordered, ...extras];
+  }, [session]);
+
   const [gameId, setGameId] = useState(match?.gameId || sortedGames[0]?.id || '');
   const selectedGame = useMemo(
     () => sortedGames.find((g) => g.id === gameId) || null,
@@ -5857,8 +5866,10 @@ function MatchModal({ session, match, games, onClose, onSave }) {
     return {};
   });
   // Kooperatív résztvevők + végkimenetel / körök / küldetések
-  const [players, setPlayers] = useState(
-    () => match?.players || session.attendees || [...CLUB_MEMBERS]
+  const [players, setPlayers] = useState(() =>
+    match?.players
+      ? match.players.filter((m) => sessionMembers.includes(m))
+      : [...sessionMembers]
   );
   const [outcome, setOutcome] = useState(
     () => match?.outcome || selectedGame?.outcomes?.[0] || 'Győzelem'
@@ -6005,12 +6016,16 @@ function MatchModal({ session, match, games, onClose, onSave }) {
 
     let finalMatch = baseMatch;
     if (selectedGame.type === 'competitive') {
+      const filteredPlacements = {};
+      sessionMembers.forEach((m) => {
+        if (placements[m]) filteredPlacements[m] = placements[m];
+      });
       const cleanedCols = scoreColumns
         .slice(0, 3)
         .map((c, i) => String(c || '').trim() || `Pont ${i + 1}`);
       const cleanedScores = {};
       if (cleanedCols.length > 0) {
-        Object.keys(placements).forEach((member) => {
+        Object.keys(filteredPlacements).forEach((member) => {
           const memberObj = {};
           cleanedCols.forEach((_, idx) => {
             const rawVal = scores?.[member]?.[`c${idx}`];
@@ -6025,29 +6040,40 @@ function MatchModal({ session, match, games, onClose, onSave }) {
       }
       finalMatch = {
         ...baseMatch,
-        placements,
+        placements: filteredPlacements,
         scoreColumns: cleanedCols,
         scores: cleanedScores
       };
     } else if (selectedGame.type === 'winloss') {
-      finalMatch = { ...baseMatch, results };
+      const filteredResults = {};
+      sessionMembers.forEach((m) => {
+        if (results[m]) filteredResults[m] = results[m];
+      });
+      finalMatch = { ...baseMatch, results: filteredResults };
     } else if (selectedGame.type === 'cooperative') {
-      finalMatch = { ...baseMatch, players, outcome };
+      const filteredPlayers = players.filter((m) => sessionMembers.includes(m));
+      finalMatch = { ...baseMatch, players: filteredPlayers, outcome };
     } else if (selectedGame.type === 'coop_rounds') {
+      const filteredPlayers = players.filter((m) => sessionMembers.includes(m));
       finalMatch = {
         ...baseMatch,
-        players,
+        players: filteredPlayers,
         roundsReached: Math.max(0, Number(roundsReached) || 0)
       };
     } else if (selectedGame.type === 'coop_missions') {
+      const filteredPlayers = players.filter((m) => sessionMembers.includes(m));
       finalMatch = {
         ...baseMatch,
-        players,
+        players: filteredPlayers,
         missionNumber: Math.max(1, Number(missionNumber) || 1),
         missionCompleted: Boolean(missionCompleted)
       };
     } else {
-      finalMatch = { ...baseMatch, roleEntries };
+      const filteredRoleEntries = {};
+      sessionMembers.forEach((m) => {
+        if (roleEntries[m]) filteredRoleEntries[m] = roleEntries[m];
+      });
+      finalMatch = { ...baseMatch, roleEntries: filteredRoleEntries };
     }
 
     await onSave(finalMatch, isNew);
@@ -6070,7 +6096,8 @@ function MatchModal({ session, match, games, onClose, onSave }) {
               {isNew ? 'Új parti rögzítése' : 'Parti szerkesztése'}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              {formatSessionLabel(session)} • {formatDateHu(session.date)}
+              {formatSessionLabel(session)} • {formatDateHu(session.date)} • {sessionMembers.length}{' '}
+              résztvevő
             </p>
           </div>
           <button
@@ -6184,7 +6211,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
 
                 {scoreColumns.length === 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {CLUB_MEMBERS.map((member) => (
+                    {sessionMembers.map((member) => (
                       <div
                         key={member}
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800"
@@ -6223,7 +6250,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70">
-                        {CLUB_MEMBERS.map((member) => {
+                        {sessionMembers.map((member) => {
                           const played = Boolean(placements[member]);
                           return (
                             <tr key={member} className={played ? 'bg-slate-900/30' : ''}>
@@ -6282,7 +6309,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                 Ki játszott, és ki nyert?
               </label>
               <div className="space-y-2">
-                {CLUB_MEMBERS.map((member) => {
+                {sessionMembers.map((member) => {
                   const status = results[member] || '';
                   return (
                     <div
@@ -6358,11 +6385,16 @@ function MatchModal({ session, match, games, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase mb-2">
-                  Résztvevő játékosok
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-semibold text-slate-400 uppercase">
+                    Résztvevő játékosok
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    Kikapcsolva = nem játszott
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
-                  {CLUB_MEMBERS.map((member) => {
+                  {sessionMembers.map((member) => {
                     const active = players.includes(member);
                     return (
                       <button
@@ -6405,11 +6437,16 @@ function MatchModal({ session, match, games, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase mb-2">
-                  Résztvevő játékosok
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-semibold text-slate-400 uppercase">
+                    Résztvevő játékosok
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    Kikapcsolva = nem játszott
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
-                  {CLUB_MEMBERS.map((member) => {
+                  {sessionMembers.map((member) => {
                     const active = players.includes(member);
                     return (
                       <button
@@ -6484,11 +6521,16 @@ function MatchModal({ session, match, games, onClose, onSave }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase mb-2">
-                  Résztvevő játékosok
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-semibold text-slate-400 uppercase">
+                    Résztvevő játékosok
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    Kikapcsolva = nem játszott
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
-                  {CLUB_MEMBERS.map((member) => {
+                  {sessionMembers.map((member) => {
                     const active = players.includes(member);
                     return (
                       <button
@@ -6522,7 +6564,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                 </span>
               </div>
               <div className="space-y-2">
-                {CLUB_MEMBERS.map((member) => {
+                {sessionMembers.map((member) => {
                   const entry = roleEntries[member] || null;
                   return (
                     <div
