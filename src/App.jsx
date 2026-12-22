@@ -4,7 +4,7 @@ import {
   getAuth,
   signInAnonymously,
   signInWithCustomToken,
-  onAuthStateChanged,
+  onAuthStateChanged
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -13,7 +13,7 @@ import {
   setDoc,
   deleteDoc,
   onSnapshot,
-  writeBatch,
+  writeBatch
 } from 'firebase/firestore';
 import {
   Search,
@@ -41,7 +41,7 @@ import {
   LayoutGrid,
   Clock,
   Info,
-  Home,
+  Home
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -50,7 +50,7 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  Cell,
+  Cell
 } from 'recharts';
 
 // ============================================================================
@@ -66,11 +66,10 @@ const rawFirebaseConfig =
         storageBucket: 'nyugdijas-a626c.firebasestorage.app',
         messagingSenderId: '241890447823',
         appId: '1:241890447823:web:51892485439e72395702ba',
-        measurementId: 'G-P0D0KHNHQB',
+        measurementId: 'G-P0D0KHNHQB'
       };
 
-const appId =
-  typeof __app_id !== 'undefined' ? __app_id : 'nyugdijas-klub-polc';
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'nyugdijas-klub-polc';
 
 let firebaseApp = null;
 let auth = null;
@@ -94,14 +93,7 @@ const TIMELINE_SEED_VERSION = 'timeline_10_v3';
 
 const CLUB_MEMBERS = ['ÁRON', 'ÁKOS', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'];
 const DEFAULT_OWNER_NAMES = ['Áron', 'Ákos', 'Bakai', 'Dani', 'Dimdom', 'Zéti'];
-const DEFAULT_LOCATIONS = [
-  'Áronnál',
-  'Ákosnál',
-  'Bakainál',
-  'Daninál',
-  'Dimdomnál',
-  'Zétinél',
-];
+const DEFAULT_LOCATIONS = ['Áronnál', 'Ákosnál', 'Bakainál', 'Daninál', 'Dimdomnál', 'Zétinél'];
 
 function formatSessionLabel(session) {
   if (!session) return '';
@@ -110,12 +102,12 @@ function formatSessionLabel(session) {
 
 // Régi kisbetűs nevek leképezése nagybetűsre a defenzív normalizáláshoz
 const MEMBER_NAME_MAP = {
-  áron: 'ÁRON',
-  ákos: 'ÁKOS',
-  bakai: 'BAKAI',
-  dani: 'DANI',
-  dimdom: 'DIMDOM',
-  zéti: 'ZÉTI',
+  'áron': 'ÁRON',
+  'ákos': 'ÁKOS',
+  'bakai': 'BAKAI',
+  'dani': 'DANI',
+  'dimdom': 'DIMDOM',
+  'zéti': 'ZÉTI'
 };
 
 // Tulajdonos nevek egységesítése (pl. "Zéti" -> "Zéti", kis/nagybetű normalizálása)
@@ -159,33 +151,33 @@ const TYPE_META = {
   competitive: {
     label: 'Kompetitív (helyezés)',
     icon: Swords,
-    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
   },
   winloss: {
     label: 'Kompetitív (nyer/veszt)',
     icon: Trophy,
-    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30'
   },
   cooperative: {
     label: 'Kooperatív (végkimenetel)',
     icon: Handshake,
-    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
   },
   coop_rounds: {
     label: 'Kooperatív (körök)',
     icon: Handshake,
-    badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+    badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/30'
   },
   coop_missions: {
     label: 'Kooperatív (küldetések)',
     icon: Handshake,
-    badgeClass: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+    badgeClass: 'bg-lime-500/15 text-lime-300 border-lime-500/30'
   },
   role: {
     label: 'Szerepalapú',
     icon: Shield,
-    badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
-  },
+    badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30'
+  }
 };
 
 function isCompetitiveType(type) {
@@ -193,23 +185,18 @@ function isCompetitiveType(type) {
 }
 
 function isCooperativeType(type) {
-  return (
-    type === 'cooperative' || type === 'coop_rounds' || type === 'coop_missions'
-  );
+  return type === 'cooperative' || type === 'coop_rounds' || type === 'coop_missions';
 }
 
 // Parti tényleges adatszerkezetének felismerése (típusváltás okozta hibák kiszűréséhez)
 function detectMatchDataType(match) {
   if (!match || typeof match !== 'object') return null;
   if (match.recordedType) return match.recordedType;
-  if (match.placements && Object.keys(match.placements).length > 0)
-    return 'competitive';
+  if (match.placements && Object.keys(match.placements).length > 0) return 'competitive';
   if (match.results && Object.keys(match.results).length > 0) return 'winloss';
-  if (match.roleEntries && Object.keys(match.roleEntries).length > 0)
-    return 'role';
+  if (match.roleEntries && Object.keys(match.roleEntries).length > 0) return 'role';
   if (match.roundsReached !== undefined) return 'coop_rounds';
-  if (match.missionNumber !== undefined || match.missionCompleted !== undefined)
-    return 'coop_missions';
+  if (match.missionNumber !== undefined || match.missionCompleted !== undefined) return 'coop_missions';
   if (match.outcome !== undefined && match.outcome !== '') return 'cooperative';
   if (match.winners && Object.keys(match.winners).length > 0) return 'role';
   return null;
@@ -225,7 +212,7 @@ function getMatchMismatchError(match, game) {
   return {
     dataType,
     gameType: game.type,
-    message: `Ez a parti még „${oldLabel}” típusként lett rögzítve, de a játék jelenlegi típusa „${newLabel}”. Szerkeszd a partit a javításhoz!`,
+    message: `Ez a parti még „${oldLabel}” típusként lett rögzítve, de a játék jelenlegi típusa „${newLabel}”. Szerkeszd a partit a javításhoz!`
   };
 }
 
@@ -257,7 +244,7 @@ function getLetterGroup(name) {
     Ó: 'O',
     Ú: 'U',
     Ő: 'Ö',
-    Ű: 'Ü',
+    Ű: 'Ü'
   };
   return accentMap[first] || first;
 }
@@ -284,9 +271,7 @@ function createEmptyWinLossStats() {
   return { stats, playerPlays };
 }
 
-function createEmptyRoleStats(
-  roles = ['Sheriff', 'Deputy', 'Bandita', 'Renegát']
-) {
+function createEmptyRoleStats(roles = ['Sheriff', 'Deputy', 'Bandita', 'Renegát']) {
   const stats = {};
   const rolePlays = {};
   const playerPlays = {};
@@ -343,961 +328,99 @@ const SPECIAL_COVER_THEMES = {
   'bajos-kis-bestiak': 'bestiak',
   'bang-kockajatek': 'bang',
   'camel-up': 'camelup',
-  'cat-lady': 'catlady',
+  'cat-lady': 'catlady'
 };
 
 // A teljes 88 játék kompakt adathalmaza az Excelből
 const RAW_88_GAMES = [
-  {
-    n: 'A Tiltott Sivatag',
-    o: 'Zéti játéka',
-    t: 'k',
-    tp: 2,
-    min: 2,
-    max: 6,
-    oc: ['Győzelem', 'Vízhiány', 'Homok', 'Vihar'],
-    co: { Vízhiány: [1, 1, 1, 1, 1, 1] },
-    jp: [1, 1, 1, 1, 1, 1],
-  },
-  {
-    n: 'A Mars terraformálása',
-    o: 'Dimdom játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 5,
-    pl: {
-      ÁRON: [0, 0, 0, 0, 1],
-      BAKAI: [0, 0, 1, 0, 0],
-      DANI: [0, 1, 0, 0, 0],
-      DIMDOM: [1, 0, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 1, 0],
-    },
-  },
-  { n: 'Azul', o: '', t: 'c', tp: 0, min: 2, max: 4, pl: {} },
-  {
-    n: 'Activity',
-    o: 'Ákos és Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 4,
-    pl: {},
-  },
-  { n: 'Aljas 7-es', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  {
-    n: 'Árnybestiák',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁKOS: [0, 0, 0, 1, 0, 0],
-      DANI: [1, 0, 0, 0, 0, 0],
-      DIMDOM: [0, 0, 1, 0, 0, 0],
-      ZÉTI: [0, 1, 0, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Azul - A királyi pavilon',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 4,
-    pl: {},
-  },
-  {
-    n: 'Bájos Kis Bestiák',
-    o: 'Dani és Dimdom játéka',
-    t: 'c',
-    tp: 17,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [2, 4, 4, 3, 1, 0],
-      ÁKOS: [2, 0, 1, 2, 1, 0],
-      BAKAI: [0, 6, 2, 2, 0, 2],
-      DANI: [0, 4, 3, 4, 1, 0],
-      DIMDOM: [5, 1, 5, 2, 1, 0],
-      ZÉTI: [6, 3, 3, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Bang! Kockajáték',
-    o: 'Dani játéka',
-    t: 'r',
-    tp: 21,
-    min: 3,
-    max: 6,
-    rl: ['Sheriff', 'Deputy', 'Bandita', 'Renegát', 'Élő', 'Élőhalott'],
-    rs: {
-      Bandita: [4, 6, 3, 3, 9, 6],
-      Renegát: [0, 0, 0, 1, 1, 0],
-      Élő: [1, 0, 2, 0, 4, 2],
-      Élőhalott: [1, 0, 0, 0, 1, 0],
-    },
-    jp: [15, 10, 18, 18, 18, 18],
-  },
-  {
-    n: 'Bájos árnyak',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁKOS: [0, 0, 1, 0],
-      BAKAI: [1, 0, 0, 0],
-      DANI: [0, 1, 0, 0],
-      DIMDOM: [0, 0, 1, 0],
-      ZÉTI: [0, 0, 0, 1],
-    },
-  },
-  {
-    n: 'Boldog kicsi dinók',
-    o: 'Dimdom játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 0, 1, 0, 0, 0],
-      ÁKOS: [0, 1, 0, 1, 0, 0],
-      DANI: [0, 0, 0, 0, 2, 0],
-      DIMDOM: [1, 1, 0, 0, 0, 0],
-      ZÉTI: [0, 1, 0, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Bang!',
-    o: 'Zéti játéka',
-    t: 'r',
-    tp: 0,
-    min: 3,
-    max: 6,
-    rl: ['Sheriff', 'Deputy', 'Bandita', 'Renegát'],
-    rs: {},
-    jp: [0, 0, 0, 0, 0, 0],
-  },
-  {
-    n: 'Camel Up',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 20,
-    min: 2,
-    max: 8,
-    pl: {
-      ÁRON: [5, 3, 3, 2, 0, 2],
-      ÁKOS: [1, 3, 4, 0, 4, 0],
-      BAKAI: [2, 3, 1, 1, 1, 1],
-      DANI: [2, 0, 2, 1, 3, 2],
-      DIMDOM: [4, 5, 5, 3, 1, 1],
-      ZÉTI: [8, 3, 4, 2, 1, 0],
-    },
-  },
-  {
-    n: 'Cat Lady',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 5,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [2, 2, 0, 1, 0, 0],
-      ÁKOS: [0, 0, 0, 0, 2, 1],
-      BAKAI: [0, 0, 0, 1, 1, 0],
-      DANI: [2, 0, 1, 1, 0, 0],
-      DIMDOM: [1, 1, 2, 0, 1, 0],
-      ZÉTI: [1, 1, 2, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Carcassone',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 0, 0, 1, 0],
-      ÁKOS: [0, 1, 0, 0, 0, 0],
-      DANI: [1, 0, 0, 0, 0, 0],
-      DIMDOM: [0, 0, 0, 1, 0, 0],
-      ZÉTI: [0, 0, 1, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Colt Express',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 4,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 0, 1, 0, 1, 0],
-      ÁKOS: [0, 0, 0, 1, 0, 1],
-      BAKAI: [0, 1, 0, 0, 2, 0],
-      DANI: [1, 1, 0, 0, 0, 1],
-      DIMDOM: [1, 0, 0, 2, 0, 0],
-      ZÉTI: [0, 2, 1, 0, 0, 0],
-    },
-  },
-  { n: 'Csak egy', o: 'Dani játéka', t: 'kr', tp: 2, min: 2, max: 6 },
-  {
-    n: 'Csótánypóker - Royal',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 6,
-    pl: {},
-  },
-  {
-    n: 'Century - Fűszerút',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 5,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 0],
-      DIMDOM: [1, 0, 0, 0, 0],
-      ZÉTI: [0, 1, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Century - Homoktól a tengerig',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [1, 1, 0, 0],
-      BAKAI: [0, 1, 0, 0],
-      DANI: [0, 0, 1, 1],
-      DIMDOM: [0, 0, 1, 1],
-      ZÉTI: [1, 0, 0, 1],
-    },
-  },
-  {
-    n: 'Century - A Kelet csodái',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [0, 1, 1, 0],
-      ÁKOS: [0, 0, 0, 1],
-      BAKAI: [0, 0, 0, 2],
-      DANI: [1, 0, 1, 0],
-      DIMDOM: [0, 1, 0, 0],
-      ZÉTI: [1, 1, 0, 0],
-    },
-  },
-  { n: 'Claim', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 2, pl: {} },
-  {
-    n: 'Cica, pizza, taco, gida, sajt',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 6,
-    pl: {},
-  },
-  {
-    n: 'Catan Junior',
-    o: 'Bakai játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [0, 1, 0, 0],
-      BAKAI: [1, 0, 0, 0],
-      DANI: [0, 0, 1, 0],
-      DIMDOM: [0, 0, 1, 0],
-    },
-  },
-  {
-    n: 'Dűlőre jutunk',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [1, 0, 0, 1],
-      BAKAI: [0, 0, 1, 0],
-      DANI: [0, 1, 1, 0],
-      DIMDOM: [1, 0, 1, 0],
-      ZÉTI: [1, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Dice Forge',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [0, 0, 0, 1],
-      ÁKOS: [0, 0, 0, 1],
-      BAKAI: [0, 0, 1, 0],
-      DANI: [0, 1, 0, 0],
-      DIMDOM: [1, 0, 0, 0],
-      ZÉTI: [0, 0, 1, 0],
-    },
-  },
-  { n: 'Dixit', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  {
-    n: 'Everdell',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 3,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [1, 1, 0, 0],
-      ÁKOS: [0, 0, 1, 0],
-      BAKAI: [1, 0, 1, 0],
-      DANI: [1, 1, 0, 1],
-      DIMDOM: [1, 1, 0, 0],
-      ZÉTI: [0, 1, 2, 0],
-    },
-  },
-  {
-    n: 'Elveszett kincsek tengere',
-    o: '',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 4,
-    pl: {},
-  },
-  {
-    n: 'Elvetemült veteményes',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 4,
-    pl: {},
-  },
-  {
-    n: 'Fröccs',
-    o: 'Dani és Zéti játéka',
-    t: 'c',
-    tp: 6,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 1, 1, 1, 0],
-      ÁKOS: [2, 0, 1, 0, 0, 0],
-      BAKAI: [1, 0, 1, 0, 1, 1],
-      DANI: [0, 0, 2, 1, 2, 0],
-      DIMDOM: [1, 3, 1, 0, 0, 0],
-      ZÉTI: [3, 0, 1, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Flamme Rouge',
-    o: 'Ákos játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [0, 1, 0, 0],
-      ÁKOS: [0, 0, 1, 0],
-      BAKAI: [1, 0, 0, 0],
-      DANI: [0, 0, 0, 1],
-      DIMDOM: [0, 1, 0, 0],
-      ZÉTI: [0, 0, 0, 1],
-    },
-  },
-  {
-    n: 'Five Tribes',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 5,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 0],
-      ÁKOS: [1, 0, 0, 0, 0],
-      DANI: [0, 0, 0, 0, 1],
-      DIMDOM: [0, 0, 0, 1, 0],
-      ZÉTI: [0, 1, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Fedőnevek',
-    o: 'Dani és Zéti játéka',
-    t: 'c',
-    tp: 3,
-    min: 2,
-    max: 2,
-    pl: {
-      ÁRON: [1, 2],
-      ÁKOS: [1, 2],
-      BAKAI: [2, 1],
-      DANI: [2, 1],
-      DIMDOM: [2, 1],
-      ZÉTI: [1, 2],
-    },
-  },
-  { n: 'Forró nyomon', o: 'Zéti játéka', t: 'km', tp: 5, min: 2, max: 6 },
-  {
-    n: 'Flip 7',
-    o: 'Dimdom játéka',
-    t: 'c',
-    tp: 6,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 0, 1, 0, 1, 0],
-      BAKAI: [0, 0, 1, 2, 0, 0],
-      DANI: [2, 2, 1, 1, 0, 0],
-      DIMDOM: [1, 4, 1, 0, 0, 0],
-      ZÉTI: [2, 0, 2, 0, 0, 0],
-    },
-  },
-  { n: 'Gépregény', o: 'Dani játéka', t: 'km', tp: 8, min: 2, max: 6 },
-  {
-    n: 'Hallatlan',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁKOS: [0, 0, 0, 1, 0, 0],
-      BAKAI: [0, 0, 0, 0, 1, 0],
-      DANI: [1, 0, 0, 0, 0, 0],
-      DIMDOM: [0, 0, 1, 0, 0, 0],
-      ZÉTI: [0, 1, 0, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Hitster',
-    o: 'Ákos és Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 6,
-    pl: {},
-  },
-  { n: 'Honfoglaló', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 3, pl: {} },
-  { n: 'Hódvár', o: 'Zéti játéka', t: 'c', tp: 1, min: 2, max: 4, pl: {} },
-  { n: 'Időfutár', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 4, pl: {} },
-  { n: 'Időhurok', o: 'Dimdom játéka', t: 'km', tp: 3, min: 2, max: 6 },
-  {
-    n: 'Kingdomino',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 34,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [3, 8, 8, 2],
-      ÁKOS: [6, 2, 6, 3],
-      BAKAI: [1, 7, 4, 6],
-      DANI: [2, 4, 6, 8],
-      DIMDOM: [15, 9, 8, 1],
-      ZÉTI: [11, 11, 10, 1],
-    },
-  },
-  {
-    n: 'Kartográfusok',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 0, 0],
-      ÁKOS: [0, 0, 0, 0, 1, 0],
-      BAKAI: [0, 0, 0, 0, 0, 1],
-      DANI: [1, 0, 0, 0, 0, 0],
-      DIMDOM: [1, 0, 0, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Kronia',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 5,
-    pl: {
-      BAKAI: [0, 0, 0, 1, 0],
-      DANI: [1, 0, 0, 0, 0],
-      DIMDOM: [0, 0, 1, 0, 0],
-      ZÉTI: [0, 1, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Klank! Katakombák',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 4,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 0, 0],
-      ÁKOS: [0, 0, 1, 0, 0, 0],
-      BAKAI: [0, 1, 0, 1, 0, 0],
-      DANI: [1, 1, 0, 0, 1, 0],
-      DIMDOM: [1, 1, 1, 0, 0, 0],
-      ZÉTI: [1, 0, 0, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Little Soldiers',
-    o: 'Dani játéka',
-    t: 'w',
-    tp: 3,
-    min: 2,
-    max: 6,
-    wl: [0, 1, 0, 1, 0, 1],
-    jp: [1, 1, 0, 2, 1, 2],
-  },
-  {
-    n: 'Mind MGMT',
-    o: 'Dani játéka',
-    t: 'k',
-    tp: 1,
-    min: 2,
-    max: 6,
-    oc: [
-      'Fejvadász W',
-      'Fejvadász L',
-      'Ellenállás W',
-      'Ellenállás L',
-      'Próbakör',
-    ],
-    co: { Próbakör: [1, 0, 1, 1, 1, 1] },
-    jp: null,
-  },
-  {
-    n: 'Munchkin',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁKOS: [0, 0, 0, 0, 1, 0],
-      BAKAI: [0, 1, 0, 0, 0, 0],
-      DANI: [0, 0, 1, 0, 0, 0],
-      DIMDOM: [0, 1, 0, 0, 0, 0],
-      ZÉTI: [1, 0, 0, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Muffin Time',
-    o: 'Dani játéka',
-    t: 'w',
-    tp: 11,
-    min: 2,
-    max: 6,
-    wl: [0, 0, 1, 1, 1, 1],
-    jp: [4, 1, 4, 4, 4, 3],
-  },
-  {
-    n: 'Menekülés a vulkánszigetről',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 3,
-    min: 2,
-    max: 5,
-    pl: {
-      ÁRON: [1, 0, 0, 0, 0],
-      BAKAI: [0, 0, 0, 0, 1],
-      DANI: [0, 0, 1, 0, 0],
-      DIMDOM: [0, 1, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 1, 0],
-    },
-  },
-  {
-    n: 'Marvel Villainous',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 5,
-    pl: {
-      ÁRON: [0, 0, 0, 1, 0],
-      ÁKOS: [0, 1, 0, 0, 0],
-      BAKAI: [1, 0, 0, 0, 0],
-      DANI: [0, 0, 0, 1, 0],
-      DIMDOM: [0, 1, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 1, 0],
-    },
-  },
-  {
-    n: 'Nem én voltam!',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 1, 0],
-      ÁKOS: [0, 1, 0, 0, 0, 0],
-      BAKAI: [0, 0, 2, 0, 0, 0],
-      DANI: [0, 0, 1, 0, 0, 1],
-      DIMDOM: [2, 0, 0, 0, 0, 0],
-      ZÉTI: [1, 0, 1, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Nagyfeszültség',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 0, 0, 0, 0, 0],
-      BAKAI: [0, 0, 0, 1, 0, 0],
-      DANI: [0, 0, 1, 0, 0, 0],
-      DIMDOM: [0, 1, 0, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Nagyi régi kredence',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 0,
-    min: 2,
-    max: 4,
-    pl: {},
-  },
-  {
-    n: 'Nightshift',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 3,
-    min: 2,
-    max: 5,
-    pl: {
-      ÁKOS: [0, 0, 1, 0, 0],
-      DANI: [0, 1, 0, 0, 0],
-      DIMDOM: [1, 0, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 1, 0],
-    },
-  },
-  {
-    n: 'Pohárköszöntő',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 10,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [3, 3, 1, 2, 0, 1],
-      ÁKOS: [0, 0, 1, 4, 1, 0],
-      BAKAI: [1, 2, 1, 2, 1, 2],
-      DANI: [0, 2, 2, 2, 3, 0],
-      DIMDOM: [4, 2, 2, 2, 0, 0],
-      ZÉTI: [3, 3, 3, 0, 0, 1],
-    },
-  },
-  { n: 'Panic Lab', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  {
-    n: 'Project L',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁKOS: [1, 0, 0, 0],
-      BAKAI: [0, 1, 0, 0],
-      DANI: [1, 0, 0, 0],
-      DIMDOM: [0, 0, 1, 0],
-      ZÉTI: [0, 0, 0, 1],
-    },
-  },
-  {
-    n: 'Queendomino',
-    o: 'Dimdom játéka',
-    t: 'c',
-    tp: 3,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 0, 0, 1, 0],
-      ÁKOS: [1, 0, 0, 1, 0, 1],
-      BAKAI: [0, 0, 2, 0, 0, 0],
-      DANI: [2, 0, 0, 1, 0, 0],
-      DIMDOM: [0, 1, 1, 1, 0, 0],
-      ZÉTI: [1, 2, 0, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Robbanó Cicák',
-    o: 'Bakai, Dani és Dimdom játéka',
-    t: 'c',
-    tp: 4,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 0, 1, 0, 0, 1],
-      ÁKOS: [1, 0, 0, 0, 1, 0],
-      BAKAI: [0, 2, 1, 0, 0, 0],
-      DANI: [0, 0, 0, 2, 0, 0],
-      DIMDOM: [2, 1, 1, 0, 0, 0],
-      ZÉTI: [0, 0, 1, 0, 1, 0],
-    },
-  },
-  { n: 'Rizikó', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 5, pl: {} },
-  {
-    n: 'Sushi Go Party',
-    o: 'Dani és Zéti játéka',
-    t: 'c',
-    tp: 15,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 3, 2, 3, 1, 3],
-      ÁKOS: [1, 1, 1, 0, 4, 2],
-      BAKAI: [4, 2, 0, 3, 4, 1],
-      DANI: [0, 4, 3, 4, 1, 2],
-      DIMDOM: [4, 3, 4, 1, 1, 0],
-      ZÉTI: [5, 1, 3, 4, 1, 0],
-    },
-  },
-  {
-    n: 'Splendor Marvel',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 18,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [5, 4, 3, 1],
-      ÁKOS: [0, 0, 0, 4],
-      BAKAI: [2, 3, 2, 4],
-      DANI: [3, 3, 3, 5],
-      DIMDOM: [7, 4, 3, 2],
-      ZÉTI: [2, 7, 4, 1],
-    },
-  },
-  {
-    n: 'Steampunk Rally Fusion',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [1, 0, 0, 0, 0, 0],
-      BAKAI: [0, 0, 0, 0, 1, 0],
-      DANI: [0, 0, 1, 0, 0, 0],
-      DIMDOM: [0, 0, 0, 1, 0, 0],
-      ZÉTI: [1, 0, 0, 0, 0, 0],
-    },
-  },
-  { n: 'SET', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  { n: 'Solo', o: '', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  {
-    n: 'Sheriff of Nothingham',
-    o: '',
-    t: 'c',
-    tp: 1,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 0, 0],
-      ÁKOS: [0, 0, 0, 0, 1, 0],
-      BAKAI: [1, 0, 0, 0, 0, 0],
-      DANI: [0, 0, 0, 0, 0, 1],
-      DIMDOM: [0, 0, 0, 1, 0, 0],
-      ZÉTI: [0, 1, 0, 0, 0, 0],
-    },
-  },
-  {
-    n: 'Szókapocs',
-    o: 'Dimdom és Zéti játéka',
-    t: 'k',
-    tp: 10,
-    min: 2,
-    max: 6,
-    oc: ['Győzelem', 'Vereség'],
-    co: { Vereség: [10, 2, 7, 10, 10, 10] },
-    jp: [10, 2, 7, 10, 10, 10],
-  },
-  {
-    n: 'Spicy',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 11,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [2, 2, 4, 1, 0, 1],
-      ÁKOS: [1, 0, 2, 2, 1, 0],
-      BAKAI: [1, 1, 0, 4, 2, 0],
-      DANI: [0, 1, 3, 1, 5, 0],
-      DIMDOM: [4, 2, 1, 1, 2, 0],
-      ZÉTI: [2, 4, 1, 0, 1, 0],
-    },
-  },
-  { n: 'Secret Hitler', o: '', t: 'c', tp: 0, min: 2, max: 2, pl: {} },
-  { n: 'TOP 10', o: 'Dani és Dimdom játéka', t: 'kr', tp: 5, min: 2, max: 6 },
-  { n: 'TOP 10 (18+)', o: 'Dani játéka', t: 'kr', tp: 3, min: 2, max: 6 },
-  {
-    n: 'Trio',
-    o: 'Dani és Dimdom játéka',
-    t: 'c',
-    tp: 13,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁKOS: [1, 2, 1, 0, 0, 0],
-      BAKAI: [5, 1, 2, 0, 0, 0],
-      DANI: [2, 2, 6, 2, 0, 0],
-      DIMDOM: [6, 6, 1, 0, 0, 0],
-      ZÉTI: [2, 1, 6, 0, 1, 0],
-    },
-  },
-  {
-    n: 'The Crew: A mélytengeri küldetés',
-    o: 'Dimdom játéka',
-    t: 'km',
-    tp: 5,
-    min: 2,
-    max: 6,
-  },
-  { n: 'The Mind - Extrém', o: 'Zéti játéka', t: 'km', tp: 0, min: 2, max: 6 },
-  {
-    n: 'Unmatched',
-    o: 'Ákos, Dani, Dimdom és Zéti játéka',
-    t: 'c',
-    tp: 33,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [3, 2, 0, 2, 0, 0],
-      ÁKOS: [3, 4, 2, 1, 1, 0],
-      BAKAI: [4, 2, 2, 2, 0, 0],
-      DANI: [8, 6, 2, 6, 0, 0],
-      DIMDOM: [4, 6, 2, 5, 2, 0],
-      ZÉTI: [5, 6, 10, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Üdvözlet újra a mélyben',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 4,
-    min: 2,
-    max: 4,
-    pl: {
-      ÁRON: [0, 2, 0, 0],
-      ÁKOS: [1, 3, 0, 0],
-      BAKAI: [1, 3, 0, 0],
-      DANI: [2, 1, 1, 0],
-      DIMDOM: [0, 2, 0, 0],
-      ZÉTI: [1, 2, 0, 0],
-    },
-  },
-  { n: 'Uno: No Mercy', o: '', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  {
-    n: 'Vezércsel',
-    o: 'Zéti játéka',
-    t: 'r',
-    tp: 2,
-    min: 2,
-    max: 6,
-    rl: ['Lemron', 'Kyra', 'Myrád', 'Xiadul', 'Pavyr', 'Enid'],
-    rs: { Lemron: [0, 0, 0, 0, 0, 1], Xiadul: [0, 0, 1, 0, 0, 0] },
-    jp: [2, 2, 2, 2, 2, 2],
-  },
-  {
-    n: 'Villamos dilemma',
-    o: 'Dani játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 1, 0, 1, 0, 0],
-      ÁKOS: [1, 0, 0, 0, 0, 0],
-      BAKAI: [1, 0, 0, 1, 0, 0],
-      DANI: [0, 0, 0, 1, 1, 0],
-      DIMDOM: [0, 0, 2, 0, 0, 0],
-      ZÉTI: [1, 0, 0, 1, 0, 0],
-    },
-  },
-  {
-    n: 'Vigyáz(z) 6!',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 1, 0, 0, 0],
-      ÁKOS: [0, 1, 0, 0, 0, 0],
-      BAKAI: [0, 0, 0, 1, 0, 0],
-      DANI: [1, 0, 1, 0, 0, 0],
-      DIMDOM: [0, 0, 0, 0, 0, 0],
-      ZÉTI: [0, 1, 0, 0, 1, 0],
-    },
-  },
-  {
-    n: 'Wanted',
-    o: 'Dimdom és Zéti játéka',
-    t: 'c',
-    tp: 10,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [2, 3, 2, 0, 0, 1],
-      ÁKOS: [1, 2, 1, 0, 0, 0],
-      BAKAI: [4, 5, 1, 0, 0, 0],
-      DANI: [2, 3, 3, 0, 2, 0],
-      DIMDOM: [2, 3, 3, 1, 1, 0],
-      ZÉTI: [3, 1, 2, 2, 2, 0],
-    },
-  },
-  { n: 'Wizard', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  { n: 'Zöld Kártya', o: 'Zéti játéka', t: 'c', tp: 0, min: 2, max: 6, pl: {} },
-  {
-    n: '7 Csoda',
-    o: 'Zéti játéka',
-    t: 'c',
-    tp: 2,
-    min: 2,
-    max: 6,
-    pl: {
-      ÁRON: [0, 0, 0, 2, 0, 0],
-      BAKAI: [0, 2, 0, 0, 0, 0],
-      DANI: [0, 0, 2, 0, 0, 0],
-      DIMDOM: [2, 0, 0, 0, 0, 0],
-      ZÉTI: [0, 0, 0, 0, 2, 0],
-    },
-  },
-  {
-    n: '1% - A csekély esélyek játéka',
-    o: 'Dimdom játéka',
-    t: 'w',
-    tp: 4,
-    min: 2,
-    max: 6,
-    wl: [1, 0, 1, 0, 1, 1],
-    jp: [4, 4, 4, 4, 4, 4],
-  },
+  {"n":"A Tiltott Sivatag","o":"Zéti játéka","t":"k","tp":2,"min":2,"max":6,"oc":["Győzelem","Vízhiány","Homok","Vihar"],"co":{"Vízhiány":[1,1,1,1,1,1]},"jp":[1,1,1,1,1,1]},
+  {"n":"A Mars terraformálása","o":"Dimdom játéka","t":"c","tp":1,"min":2,"max":5,"pl":{"ÁRON":[0,0,0,0,1],"BAKAI":[0,0,1,0,0],"DANI":[0,1,0,0,0],"DIMDOM":[1,0,0,0,0],"ZÉTI":[0,0,0,1,0]}},
+  {"n":"Azul","o":"","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Activity","o":"Ákos és Zéti játéka","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Aljas 7-es","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Árnybestiák","o":"Dani játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁKOS":[0,0,0,1,0,0],"DANI":[1,0,0,0,0,0],"DIMDOM":[0,0,1,0,0,0],"ZÉTI":[0,1,0,0,0,0]}},
+  {"n":"Azul - A királyi pavilon","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Bájos Kis Bestiák","o":"Dani és Dimdom játéka","t":"c","tp":17,"min":2,"max":6,"pl":{"ÁRON":[2,4,4,3,1,0],"ÁKOS":[2,0,1,2,1,0],"BAKAI":[0,6,2,2,0,2],"DANI":[0,4,3,4,1,0],"DIMDOM":[5,1,5,2,1,0],"ZÉTI":[6,3,3,1,0,0]}},
+  {"n":"Bang! Kockajáték","o":"Dani játéka","t":"r","tp":21,"min":3,"max":6,"rl":["Sheriff","Deputy","Bandita","Renegát","Élő","Élőhalott"],"rs":{"Bandita":[4,6,3,3,9,6],"Renegát":[0,0,0,1,1,0],"Élő":[1,0,2,0,4,2],"Élőhalott":[1,0,0,0,1,0]},"jp":[15,10,18,18,18,18]},
+  {"n":"Bájos árnyak","o":"Dani játéka","t":"c","tp":1,"min":2,"max":4,"pl":{"ÁKOS":[0,0,1,0],"BAKAI":[1,0,0,0],"DANI":[0,1,0,0],"DIMDOM":[0,0,1,0],"ZÉTI":[0,0,0,1]}},
+  {"n":"Boldog kicsi dinók","o":"Dimdom játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁRON":[1,0,1,0,0,0],"ÁKOS":[0,1,0,1,0,0],"DANI":[0,0,0,0,2,0],"DIMDOM":[1,1,0,0,0,0],"ZÉTI":[0,1,0,1,0,0]}},
+  {"n":"Bang!","o":"Zéti játéka","t":"r","tp":0,"min":3,"max":6,"rl":["Sheriff","Deputy","Bandita","Renegát"],"rs":{},"jp":[0,0,0,0,0,0]},
+  {"n":"Camel Up","o":"Zéti játéka","t":"c","tp":20,"min":2,"max":8,"pl":{"ÁRON":[5,3,3,2,0,2],"ÁKOS":[1,3,4,0,4,0],"BAKAI":[2,3,1,1,1,1],"DANI":[2,0,2,1,3,2],"DIMDOM":[4,5,5,3,1,1],"ZÉTI":[8,3,4,2,1,0]}},
+  {"n":"Cat Lady","o":"Zéti játéka","t":"c","tp":5,"min":2,"max":6,"pl":{"ÁRON":[2,2,0,1,0,0],"ÁKOS":[0,0,0,0,2,1],"BAKAI":[0,0,0,1,1,0],"DANI":[2,0,1,1,0,0],"DIMDOM":[1,1,2,0,1,0],"ZÉTI":[1,1,2,1,0,0]}},
+  {"n":"Carcassone","o":"Dani játéka","t":"c","tp":1,"min":2,"max":6,"pl":{"ÁRON":[0,0,0,0,1,0],"ÁKOS":[0,1,0,0,0,0],"DANI":[1,0,0,0,0,0],"DIMDOM":[0,0,0,1,0,0],"ZÉTI":[0,0,1,0,0,0]}},
+  {"n":"Colt Express","o":"Zéti játéka","t":"c","tp":4,"min":2,"max":6,"pl":{"ÁRON":[1,0,1,0,1,0],"ÁKOS":[0,0,0,1,0,1],"BAKAI":[0,1,0,0,2,0],"DANI":[1,1,0,0,0,1],"DIMDOM":[1,0,0,2,0,0],"ZÉTI":[0,2,1,0,0,0]}},
+  {"n":"Csak egy","o":"Dani játéka","t":"kr","tp":2,"min":2,"max":6},
+  {"n":"Csótánypóker - Royal","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Century - Fűszerút","o":"Zéti játéka","t":"c","tp":1,"min":2,"max":5,"pl":{"ÁRON":[0,0,1,0,0],"DIMDOM":[1,0,0,0,0],"ZÉTI":[0,1,0,0,0]}},
+  {"n":"Century - Homoktól a tengerig","o":"Zéti játéka","t":"c","tp":2,"min":2,"max":4,"pl":{"ÁRON":[1,1,0,0],"BAKAI":[0,1,0,0],"DANI":[0,0,1,1],"DIMDOM":[0,0,1,1],"ZÉTI":[1,0,0,1]}},
+  {"n":"Century - A Kelet csodái","o":"Zéti játéka","t":"c","tp":2,"min":2,"max":4,"pl":{"ÁRON":[0,1,1,0],"ÁKOS":[0,0,0,1],"BAKAI":[0,0,0,2],"DANI":[1,0,1,0],"DIMDOM":[0,1,0,0],"ZÉTI":[1,1,0,0]}},
+  {"n":"Claim","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":2,"pl":{}},
+  {"n":"Cica, pizza, taco, gida, sajt","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Catan Junior","o":"Bakai játéka","t":"c","tp":1,"min":2,"max":4,"pl":{"ÁRON":[0,1,0,0],"BAKAI":[1,0,0,0],"DANI":[0,0,1,0],"DIMDOM":[0,0,1,0]}},
+  {"n":"Dűlőre jutunk","o":"Dani játéka","t":"c","tp":2,"min":2,"max":4,"pl":{"ÁRON":[1,0,0,1],"BAKAI":[0,0,1,0],"DANI":[0,1,1,0],"DIMDOM":[1,0,1,0],"ZÉTI":[1,1,0,0]}},
+  {"n":"Dice Forge","o":"Zéti játéka","t":"c","tp":1,"min":2,"max":4,"pl":{"ÁRON":[0,0,0,1],"ÁKOS":[0,0,0,1],"BAKAI":[0,0,1,0],"DANI":[0,1,0,0],"DIMDOM":[1,0,0,0],"ZÉTI":[0,0,1,0]}},
+  {"n":"Dixit","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Everdell","o":"Zéti játéka","t":"c","tp":3,"min":2,"max":4,"pl":{"ÁRON":[1,1,0,0],"ÁKOS":[0,0,1,0],"BAKAI":[1,0,1,0],"DANI":[1,1,0,1],"DIMDOM":[1,1,0,0],"ZÉTI":[0,1,2,0]}},
+  {"n":"Elveszett kincsek tengere","o":"","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Elvetemült veteményes","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Fröccs","o":"Dani és Zéti játéka","t":"c","tp":6,"min":2,"max":6,"pl":{"ÁRON":[0,0,1,1,1,0],"ÁKOS":[2,0,1,0,0,0],"BAKAI":[1,0,1,0,1,1],"DANI":[0,0,2,1,2,0],"DIMDOM":[1,3,1,0,0,0],"ZÉTI":[3,0,1,1,0,0]}},
+  {"n":"Flamme Rouge","o":"Ákos játéka","t":"c","tp":1,"min":2,"max":4,"pl":{"ÁRON":[0,1,0,0],"ÁKOS":[0,0,1,0],"BAKAI":[1,0,0,0],"DANI":[0,0,0,1],"DIMDOM":[0,1,0,0],"ZÉTI":[0,0,0,1]}},
+  {"n":"Five Tribes","o":"Zéti játéka","t":"c","tp":2,"min":2,"max":5,"pl":{"ÁRON":[0,0,1,0,0],"ÁKOS":[1,0,0,0,0],"DANI":[0,0,0,0,1],"DIMDOM":[0,0,0,1,0],"ZÉTI":[0,1,0,0,0]}},
+  {"n":"Fedőnevek","o":"Dani és Zéti játéka","t":"c","tp":3,"min":2,"max":2,"pl":{"ÁRON":[1,2],"ÁKOS":[1,2],"BAKAI":[2,1],"DANI":[2,1],"DIMDOM":[2,1],"ZÉTI":[1,2]}},
+  {"n":"Forró nyomon","o":"Zéti játéka","t":"km","tp":5,"min":2,"max":6},
+  {"n":"Flip 7","o":"Dimdom játéka","t":"c","tp":6,"min":2,"max":6,"pl":{"ÁRON":[1,0,1,0,1,0],"BAKAI":[0,0,1,2,0,0],"DANI":[2,2,1,1,0,0],"DIMDOM":[1,4,1,0,0,0],"ZÉTI":[2,0,2,0,0,0]}},
+  {"n":"Gépregény","o":"Dani játéka","t":"km","tp":8,"min":2,"max":6},
+  {"n":"Hallatlan","o":"Dani játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁKOS":[0,0,0,1,0,0],"BAKAI":[0,0,0,0,1,0],"DANI":[1,0,0,0,0,0],"DIMDOM":[0,0,1,0,0,0],"ZÉTI":[0,1,0,0,0,0]}},
+  {"n":"Hitster","o":"Ákos és Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Honfoglaló","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":3,"pl":{}},
+  {"n":"Hódvár","o":"Zéti játéka","t":"c","tp":1,"min":2,"max":4,"pl":{}},
+  {"n":"Időfutár","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Időhurok","o":"Dimdom játéka","t":"km","tp":3,"min":2,"max":6},
+  {"n":"Kingdomino","o":"Zéti játéka","t":"c","tp":34,"min":2,"max":4,"pl":{"ÁRON":[3,8,8,2],"ÁKOS":[6,2,6,3],"BAKAI":[1,7,4,6],"DANI":[2,4,6,8],"DIMDOM":[15,9,8,1],"ZÉTI":[11,11,10,1]}},
+  {"n":"Kartográfusok","o":"Dani játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁRON":[0,0,1,0,0,0],"ÁKOS":[0,0,0,0,1,0],"BAKAI":[0,0,0,0,0,1],"DANI":[1,0,0,0,0,0],"DIMDOM":[1,0,0,0,0,0],"ZÉTI":[0,0,0,1,0,0]}},
+  {"n":"Kronia","o":"Dani játéka","t":"c","tp":1,"min":2,"max":5,"pl":{"BAKAI":[0,0,0,1,0],"DANI":[1,0,0,0,0],"DIMDOM":[0,0,1,0,0],"ZÉTI":[0,1,0,0,0]}},
+  {"n":"Klank! Katakombák","o":"Dani játéka","t":"c","tp":4,"min":2,"max":6,"pl":{"ÁRON":[0,0,1,0,0,0],"ÁKOS":[0,0,1,0,0,0],"BAKAI":[0,1,0,1,0,0],"DANI":[1,1,0,0,1,0],"DIMDOM":[1,1,1,0,0,0],"ZÉTI":[1,0,0,1,0,0]}},
+  {"n":"Little Soldiers","o":"Dani játéka","t":"w","tp":3,"min":2,"max":6,"wl":[0,1,0,1,0,1],"jp":[1,1,0,2,1,2]},
+  {"n":"Mind MGMT","o":"Dani játéka","t":"k","tp":1,"min":2,"max":6,"oc":["Fejvadász W","Fejvadász L","Ellenállás W","Ellenállás L","Próbakör"],"co":{"Próbakör":[1,0,1,1,1,1]},"jp":null},
+  {"n":"Munchkin","o":"Dani játéka","t":"c","tp":1,"min":2,"max":6,"pl":{"ÁKOS":[0,0,0,0,1,0],"BAKAI":[0,1,0,0,0,0],"DANI":[0,0,1,0,0,0],"DIMDOM":[0,1,0,0,0,0],"ZÉTI":[1,0,0,0,0,0]}},
+  {"n":"Muffin Time","o":"Dani játéka","t":"w","tp":11,"min":2,"max":6,"wl":[0,0,1,1,1,1],"jp":[4,1,4,4,4,3]},
+  {"n":"Menekülés a vulkánszigetről","o":"Dani játéka","t":"c","tp":3,"min":2,"max":5,"pl":{"ÁRON":[1,0,0,0,0],"BAKAI":[0,0,0,0,1],"DANI":[0,0,1,0,0],"DIMDOM":[0,1,0,0,0],"ZÉTI":[0,0,0,1,0]}},
+  {"n":"Marvel Villainous","o":"Dani játéka","t":"c","tp":1,"min":2,"max":5,"pl":{"ÁRON":[0,0,0,1,0],"ÁKOS":[0,1,0,0,0],"BAKAI":[1,0,0,0,0],"DANI":[0,0,0,1,0],"DIMDOM":[0,1,0,0,0],"ZÉTI":[0,0,0,1,0]}},
+  {"n":"Nem én voltam!","o":"Dani játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁRON":[0,0,1,0,1,0],"ÁKOS":[0,1,0,0,0,0],"BAKAI":[0,0,2,0,0,0],"DANI":[0,0,1,0,0,1],"DIMDOM":[2,0,0,0,0,0],"ZÉTI":[1,0,1,0,0,0]}},
+  {"n":"Nagyfeszültség","o":"Dani játéka","t":"c","tp":1,"min":2,"max":6,"pl":{"ÁRON":[1,0,0,0,0,0],"BAKAI":[0,0,0,1,0,0],"DANI":[0,0,1,0,0,0],"DIMDOM":[0,1,0,0,0,0],"ZÉTI":[0,0,0,1,0,0]}},
+  {"n":"Nagyi régi kredence","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":4,"pl":{}},
+  {"n":"Nightshift","o":"Dani játéka","t":"c","tp":3,"min":2,"max":5,"pl":{"ÁKOS":[0,0,1,0,0],"DANI":[0,1,0,0,0],"DIMDOM":[1,0,0,0,0],"ZÉTI":[0,0,0,1,0]}},
+  {"n":"Pohárköszöntő","o":"Zéti játéka","t":"c","tp":10,"min":2,"max":6,"pl":{"ÁRON":[3,3,1,2,0,1],"ÁKOS":[0,0,1,4,1,0],"BAKAI":[1,2,1,2,1,2],"DANI":[0,2,2,2,3,0],"DIMDOM":[4,2,2,2,0,0],"ZÉTI":[3,3,3,0,0,1]}},
+  {"n":"Panic Lab","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Project L","o":"Dani játéka","t":"c","tp":1,"min":2,"max":4,"pl":{"ÁKOS":[1,0,0,0],"BAKAI":[0,1,0,0],"DANI":[1,0,0,0],"DIMDOM":[0,0,1,0],"ZÉTI":[0,0,0,1]}},
+  {"n":"Queendomino","o":"Dimdom játéka","t":"c","tp":3,"min":2,"max":6,"pl":{"ÁRON":[0,0,0,0,1,0],"ÁKOS":[1,0,0,1,0,1],"BAKAI":[0,0,2,0,0,0],"DANI":[2,0,0,1,0,0],"DIMDOM":[0,1,1,1,0,0],"ZÉTI":[1,2,0,0,0,0]}},
+  {"n":"Robbanó Cicák","o":"Bakai, Dani és Dimdom játéka","t":"c","tp":4,"min":2,"max":6,"pl":{"ÁRON":[1,0,1,0,0,1],"ÁKOS":[1,0,0,0,1,0],"BAKAI":[0,2,1,0,0,0],"DANI":[0,0,0,2,0,0],"DIMDOM":[2,1,1,0,0,0],"ZÉTI":[0,0,1,0,1,0]}},
+  {"n":"Rizikó","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":5,"pl":{}},
+  {"n":"Sushi Go Party","o":"Dani és Zéti játéka","t":"c","tp":15,"min":2,"max":6,"pl":{"ÁRON":[1,3,2,3,1,3],"ÁKOS":[1,1,1,0,4,2],"BAKAI":[4,2,0,3,4,1],"DANI":[0,4,3,4,1,2],"DIMDOM":[4,3,4,1,1,0],"ZÉTI":[5,1,3,4,1,0]}},
+  {"n":"Splendor Marvel","o":"Zéti játéka","t":"c","tp":18,"min":2,"max":4,"pl":{"ÁRON":[5,4,3,1],"ÁKOS":[0,0,0,4],"BAKAI":[2,3,2,4],"DANI":[3,3,3,5],"DIMDOM":[7,4,3,2],"ZÉTI":[2,7,4,1]}},
+  {"n":"Steampunk Rally Fusion","o":"Dani játéka","t":"c","tp":1,"min":2,"max":6,"pl":{"ÁRON":[1,0,0,0,0,0],"BAKAI":[0,0,0,0,1,0],"DANI":[0,0,1,0,0,0],"DIMDOM":[0,0,0,1,0,0],"ZÉTI":[1,0,0,0,0,0]}},
+  {"n":"SET","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Solo","o":"","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Sheriff of Nothingham","o":"","t":"c","tp":1,"min":2,"max":6,"pl":{"ÁRON":[0,0,1,0,0,0],"ÁKOS":[0,0,0,0,1,0],"BAKAI":[1,0,0,0,0,0],"DANI":[0,0,0,0,0,1],"DIMDOM":[0,0,0,1,0,0],"ZÉTI":[0,1,0,0,0,0]}},
+  {"n":"Szókapocs","o":"Dimdom és Zéti játéka","t":"k","tp":10,"min":2,"max":6,"oc":["Győzelem","Vereség"],"co":{"Vereség":[10,2,7,10,10,10]},"jp":[10,2,7,10,10,10]},
+  {"n":"Spicy","o":"Zéti játéka","t":"c","tp":11,"min":2,"max":6,"pl":{"ÁRON":[2,2,4,1,0,1],"ÁKOS":[1,0,2,2,1,0],"BAKAI":[1,1,0,4,2,0],"DANI":[0,1,3,1,5,0],"DIMDOM":[4,2,1,1,2,0],"ZÉTI":[2,4,1,0,1,0]}},
+  {"n":"Secret Hitler","o":"","t":"c","tp":0,"min":2,"max":2,"pl":{}},
+  {"n":"TOP 10","o":"Dani és Dimdom játéka","t":"kr","tp":5,"min":2,"max":6},
+  {"n":"TOP 10 (18+)","o":"Dani játéka","t":"kr","tp":3,"min":2,"max":6},
+  {"n":"Trio","o":"Dani és Dimdom játéka","t":"c","tp":13,"min":2,"max":6,"pl":{"ÁKOS":[1,2,1,0,0,0],"BAKAI":[5,1,2,0,0,0],"DANI":[2,2,6,2,0,0],"DIMDOM":[6,6,1,0,0,0],"ZÉTI":[2,1,6,0,1,0]}},
+  {"n":"The Crew: A mélytengeri küldetés","o":"Dimdom játéka","t":"km","tp":5,"min":2,"max":6},
+  {"n":"The Mind - Extrém","o":"Zéti játéka","t":"km","tp":0,"min":2,"max":6},
+  {"n":"Unmatched","o":"Ákos, Dani, Dimdom és Zéti játéka","t":"c","tp":33,"min":2,"max":6,"pl":{"ÁRON":[3,2,0,2,0,0],"ÁKOS":[3,4,2,1,1,0],"BAKAI":[4,2,2,2,0,0],"DANI":[8,6,2,6,0,0],"DIMDOM":[4,6,2,5,2,0],"ZÉTI":[5,6,10,1,0,0]}},
+  {"n":"Üdvözlet újra a mélyben","o":"Zéti játéka","t":"c","tp":4,"min":2,"max":4,"pl":{"ÁRON":[0,2,0,0],"ÁKOS":[1,3,0,0],"BAKAI":[1,3,0,0],"DANI":[2,1,1,0],"DIMDOM":[0,2,0,0],"ZÉTI":[1,2,0,0]}},
+  {"n":"Uno: No Mercy","o":"","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Vezércsel","o":"Zéti játéka","t":"r","tp":2,"min":2,"max":6,"rl":["Lemron","Kyra","Myrád","Xiadul","Pavyr","Enid"],"rs":{"Lemron":[0,0,0,0,0,1],"Xiadul":[0,0,1,0,0,0]},"jp":[2,2,2,2,2,2]},
+  {"n":"Villamos dilemma","o":"Dani játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁRON":[0,1,0,1,0,0],"ÁKOS":[1,0,0,0,0,0],"BAKAI":[1,0,0,1,0,0],"DANI":[0,0,0,1,1,0],"DIMDOM":[0,0,2,0,0,0],"ZÉTI":[1,0,0,1,0,0]}},
+  {"n":"Vigyáz(z) 6!","o":"Zéti játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁRON":[0,0,1,0,0,0],"ÁKOS":[0,1,0,0,0,0],"BAKAI":[0,0,0,1,0,0],"DANI":[1,0,1,0,0,0],"DIMDOM":[0,0,0,0,0,0],"ZÉTI":[0,1,0,0,1,0]}},
+  {"n":"Wanted","o":"Dimdom és Zéti játéka","t":"c","tp":10,"min":2,"max":6,"pl":{"ÁRON":[2,3,2,0,0,1],"ÁKOS":[1,2,1,0,0,0],"BAKAI":[4,5,1,0,0,0],"DANI":[2,3,3,0,2,0],"DIMDOM":[2,3,3,1,1,0],"ZÉTI":[3,1,2,2,2,0]}},
+  {"n":"Wizard","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"Zöld Kártya","o":"Zéti játéka","t":"c","tp":0,"min":2,"max":6,"pl":{}},
+  {"n":"7 Csoda","o":"Zéti játéka","t":"c","tp":2,"min":2,"max":6,"pl":{"ÁRON":[0,0,0,2,0,0],"BAKAI":[0,2,0,0,0,0],"DANI":[0,0,2,0,0,0],"DIMDOM":[2,0,0,0,0,0],"ZÉTI":[0,0,0,0,2,0]}},
+  {"n":"1% - A csekély esélyek játéka","o":"Dimdom játéka","t":"w","tp":4,"min":2,"max":6,"wl":[1,0,1,0,1,1],"jp":[4,4,4,4,4,4]}
 ];
 
 function expandRawGame(raw) {
@@ -1314,7 +437,7 @@ function expandRawGame(raw) {
     plays: raw.tp || 0,
     coverTheme,
     coverUrl: '',
-    seedVersion: SEED_VERSION,
+    seedVersion: SEED_VERSION
   };
 
   if (raw.t === 'c') {
@@ -1344,9 +467,7 @@ function expandRawGame(raw) {
 
   if (raw.t === 'k') {
     const outcomes =
-      Array.isArray(raw.oc) && raw.oc.length > 0
-        ? raw.oc
-        : ['Győzelem', 'Vereség'];
+      Array.isArray(raw.oc) && raw.oc.length > 0 ? raw.oc : ['Győzelem', 'Vereség'];
     const stats = {};
     const playerPlays = {};
     CLUB_MEMBERS.forEach((m, idx) => {
@@ -1402,21 +523,20 @@ const INITIAL_10_SESSIONS = [
     date: '2024-01-12',
     location: 'Zétinél',
     attendees: ['ÁRON', 'ÁKOS', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
-    notes:
-      'Évindító klubest, bemelegítésnek Kingdomino és egy nagy Camel Up futam.',
+    notes: 'Évindító klubest, bemelegítésnek Kingdomino és egy nagy Camel Up futam.',
     seedVersion: TIMELINE_SEED_VERSION,
     matches: [
       {
         id: 'm-01-1',
         gameId: 'kingdomino',
         gameName: 'Kingdomino',
-        placements: { DIMDOM: 1, ZÉTI: 2, ÁRON: 3, DANI: 4 },
+        placements: { DIMDOM: 1, ZÉTI: 2, ÁRON: 3, DANI: 4 }
       },
       {
         id: 'm-01-2',
         gameId: 'camel-up',
         gameName: 'Camel Up',
-        placements: { ZÉTI: 1, DIMDOM: 2, ÁRON: 3, BAKAI: 4, ÁKOS: 5, DANI: 6 },
+        placements: { ZÉTI: 1, DIMDOM: 2, ÁRON: 3, BAKAI: 4, ÁKOS: 5, DANI: 6 }
       },
       {
         id: 'm-01-3',
@@ -1428,10 +548,10 @@ const INITIAL_10_SESSIONS = [
           BAKAI: { role: 'Deputy', won: false },
           DANI: { role: 'Renegát', won: false },
           DIMDOM: { role: 'Bandita', won: true },
-          ZÉTI: { role: 'Bandita', won: true },
-        },
-      },
-    ],
+          ZÉTI: { role: 'Bandita', won: true }
+        }
+      }
+    ]
   },
   {
     id: 'alkalom-02',
@@ -1446,22 +566,22 @@ const INITIAL_10_SESSIONS = [
         id: 'm-02-1',
         gameId: 'bajos-kis-bestiak',
         gameName: 'Bájos Kis Bestiák',
-        placements: { ZÉTI: 1, BAKAI: 2, DANI: 3, ÁRON: 4, DIMDOM: 5 },
+        placements: { ZÉTI: 1, BAKAI: 2, DANI: 3, ÁRON: 4, DIMDOM: 5 }
       },
       {
         id: 'm-02-2',
         gameId: 'a-tiltott-sivatag',
         gameName: 'A Tiltott Sivatag',
         players: ['ÁRON', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
-        outcome: 'Vízhiány',
+        outcome: 'Vízhiány'
       },
       {
         id: 'm-02-3',
         gameId: 'sushi-go-party',
         gameName: 'Sushi Go Party',
-        placements: { DIMDOM: 1, ÁRON: 2, ZÉTI: 3, DANI: 4, BAKAI: 5 },
-      },
-    ],
+        placements: { DIMDOM: 1, ÁRON: 2, ZÉTI: 3, DANI: 4, BAKAI: 5 }
+      }
+    ]
   },
   {
     id: 'alkalom-03',
@@ -1469,23 +589,22 @@ const INITIAL_10_SESSIONS = [
     date: '2024-02-09',
     location: 'Dimdomnál',
     attendees: ['ÁRON', 'ÁKOS', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
-    notes:
-      'Hosszabb stratégiai este, Mars terraformálása + könnyedebb levezetés.',
+    notes: 'Hosszabb stratégiai este, Mars terraformálása + könnyedebb levezetés.',
     seedVersion: TIMELINE_SEED_VERSION,
     matches: [
       {
         id: 'm-03-1',
         gameId: 'a-mars-terraformalasa',
         gameName: 'A Mars terraformálása',
-        placements: { DIMDOM: 1, DANI: 2, BAKAI: 3, ZÉTI: 4, ÁRON: 5 },
+        placements: { DIMDOM: 1, DANI: 2, BAKAI: 3, ZÉTI: 4, ÁRON: 5 }
       },
       {
         id: 'm-03-2',
         gameId: 'spicy',
         gameName: 'Spicy',
-        placements: { ÁRON: 1, ZÉTI: 2, ÁKOS: 3, BAKAI: 4, DIMDOM: 5, DANI: 6 },
-      },
-    ],
+        placements: { ÁRON: 1, ZÉTI: 2, ÁKOS: 3, BAKAI: 4, DIMDOM: 5, DANI: 6 }
+      }
+    ]
   },
   {
     id: 'alkalom-04',
@@ -1500,13 +619,13 @@ const INITIAL_10_SESSIONS = [
         id: 'm-04-1',
         gameId: 'unmatched',
         gameName: 'Unmatched',
-        placements: { DANI: 1, ZÉTI: 2, ÁRON: 3, ÁKOS: 4 },
+        placements: { DANI: 1, ZÉTI: 2, ÁRON: 3, ÁKOS: 4 }
       },
       {
         id: 'm-04-2',
         gameId: 'splendor-marvel',
         gameName: 'Splendor Marvel',
-        placements: { DIMDOM: 1, ZÉTI: 2, ÁRON: 3, DANI: 4 },
+        placements: { DIMDOM: 1, ZÉTI: 2, ÁRON: 3, DANI: 4 }
       },
       {
         id: 'm-04-3',
@@ -1517,10 +636,10 @@ const INITIAL_10_SESSIONS = [
           ÁKOS: { role: 'Bandita', won: false },
           DANI: { role: 'Renegát', won: true },
           DIMDOM: { role: 'Bandita', won: false },
-          ZÉTI: { role: 'Deputy', won: false },
-        },
-      },
-    ],
+          ZÉTI: { role: 'Deputy', won: false }
+        }
+      }
+    ]
   },
   {
     id: 'alkalom-05',
@@ -1535,28 +654,28 @@ const INITIAL_10_SESSIONS = [
         id: 'm-05-1',
         gameId: 'cat-lady',
         gameName: 'Cat Lady',
-        placements: { ÁRON: 1, DANI: 2, ZÉTI: 3, DIMDOM: 4, BAKAI: 5, ÁKOS: 6 },
+        placements: { ÁRON: 1, DANI: 2, ZÉTI: 3, DIMDOM: 4, BAKAI: 5, ÁKOS: 6 }
       },
       {
         id: 'm-05-2',
         gameId: 'poharkoszonto',
         gameName: 'Pohárköszöntő',
-        placements: { DIMDOM: 1, ÁRON: 2, ZÉTI: 3, ÁKOS: 4, BAKAI: 5, DANI: 6 },
+        placements: { DIMDOM: 1, ÁRON: 2, ZÉTI: 3, ÁKOS: 4, BAKAI: 5, DANI: 6 }
       },
       {
         id: 'm-05-3',
         gameId: 'szokapocs',
         gameName: 'Szókapocs',
         players: ['ÁRON', 'ÁKOS', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
-        outcome: 'Győzelem',
+        outcome: 'Győzelem'
       },
       {
         id: 'm-05-4',
         gameId: 'trio',
         gameName: 'Trio',
-        placements: { BAKAI: 1, DIMDOM: 2, DANI: 3, ZÉTI: 4, ÁKOS: 5 },
-      },
-    ],
+        placements: { BAKAI: 1, DIMDOM: 2, DANI: 3, ZÉTI: 4, ÁKOS: 5 }
+      }
+    ]
   },
   {
     id: 'alkalom-06',
@@ -1571,7 +690,7 @@ const INITIAL_10_SESSIONS = [
         id: 'm-06-1',
         gameId: 'bajos-kis-bestiak',
         gameName: 'Bájos Kis Bestiák',
-        placements: { DIMDOM: 1, ÁRON: 2, ZÉTI: 3, DANI: 4, BAKAI: 5 },
+        placements: { DIMDOM: 1, ÁRON: 2, ZÉTI: 3, DANI: 4, BAKAI: 5 }
       },
       {
         id: 'm-06-2',
@@ -1579,15 +698,15 @@ const INITIAL_10_SESSIONS = [
         gameName: 'Gépregény',
         players: ['ÁRON', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
         missionNumber: 2,
-        missionCompleted: true,
+        missionCompleted: true
       },
       {
         id: 'm-06-3',
         gameId: 'wanted',
         gameName: 'Wanted',
-        placements: { BAKAI: 1, ÁRON: 2, DIMDOM: 3, DANI: 4, ZÉTI: 5 },
-      },
-    ],
+        placements: { BAKAI: 1, ÁRON: 2, DIMDOM: 3, DANI: 4, ZÉTI: 5 }
+      }
+    ]
   },
   {
     id: 'alkalom-07',
@@ -1602,13 +721,13 @@ const INITIAL_10_SESSIONS = [
         id: 'm-07-1',
         gameId: 'camel-up',
         gameName: 'Camel Up',
-        placements: { ÁRON: 1, BAKAI: 2, DIMDOM: 3, ZÉTI: 4, DANI: 5, ÁKOS: 6 },
+        placements: { ÁRON: 1, BAKAI: 2, DIMDOM: 3, ZÉTI: 4, DANI: 5, ÁKOS: 6 }
       },
       {
         id: 'm-07-2',
         gameId: 'froccs',
         gameName: 'Fröccs',
-        placements: { ÁKOS: 1, DIMDOM: 2, ZÉTI: 3, ÁRON: 4, DANI: 5, BAKAI: 6 },
+        placements: { ÁKOS: 1, DIMDOM: 2, ZÉTI: 3, ÁRON: 4, DANI: 5, BAKAI: 6 }
       },
       {
         id: 'm-07-3',
@@ -1620,10 +739,10 @@ const INITIAL_10_SESSIONS = [
           BAKAI: { role: 'Élőhalott', won: false },
           DANI: { role: 'Élőhalott', won: false },
           DIMDOM: { role: 'Élő', won: true },
-          ZÉTI: { role: 'Élő', won: true },
-        },
-      },
-    ],
+          ZÉTI: { role: 'Élő', won: true }
+        }
+      }
+    ]
   },
   {
     id: 'alkalom-08',
@@ -1638,29 +757,29 @@ const INITIAL_10_SESSIONS = [
         id: 'm-08-1',
         gameId: 'flip-7',
         gameName: 'Flip 7',
-        placements: { DANI: 1, DIMDOM: 2, ZÉTI: 3, BAKAI: 4, ÁRON: 5 },
+        placements: { DANI: 1, DIMDOM: 2, ZÉTI: 3, BAKAI: 4, ÁRON: 5 }
       },
       {
         id: 'm-08-2',
         gameId: 'kingdomino',
         gameName: 'Kingdomino',
-        placements: { ZÉTI: 1, ÁRON: 2, BAKAI: 3, DANI: 4 },
+        placements: { ZÉTI: 1, ÁRON: 2, BAKAI: 3, DANI: 4 }
       },
       {
         id: 'm-08-3',
         gameId: 'a-tiltott-sivatag',
         gameName: 'A Tiltott Sivatag',
         players: ['ÁRON', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
-        outcome: 'Győzelem',
+        outcome: 'Győzelem'
       },
       {
         id: 'm-08-4',
         gameId: 'top-10',
         gameName: 'TOP 10',
         players: ['ÁRON', 'BAKAI', 'DANI', 'DIMDOM', 'ZÉTI'],
-        roundsReached: 5,
-      },
-    ],
+        roundsReached: 5
+      }
+    ]
   },
   {
     id: 'alkalom-09',
@@ -1675,7 +794,7 @@ const INITIAL_10_SESSIONS = [
         id: 'm-09-1',
         gameId: 'unmatched',
         gameName: 'Unmatched',
-        placements: { ÁKOS: 1, DANI: 2, BAKAI: 3, ZÉTI: 4 },
+        placements: { ÁKOS: 1, DANI: 2, BAKAI: 3, ZÉTI: 4 }
       },
       {
         id: 'm-09-2',
@@ -1687,16 +806,16 @@ const INITIAL_10_SESSIONS = [
           BAKAI: 'win',
           DANI: 'lose',
           DIMDOM: 'lose',
-          ZÉTI: 'lose',
-        },
+          ZÉTI: 'lose'
+        }
       },
       {
         id: 'm-09-3',
         gameId: 'sushi-go-party',
         gameName: 'Sushi Go Party',
-        placements: { ZÉTI: 1, BAKAI: 2, DANI: 3, ÁRON: 4, DIMDOM: 5, ÁKOS: 6 },
-      },
-    ],
+        placements: { ZÉTI: 1, BAKAI: 2, DANI: 3, ÁRON: 4, DIMDOM: 5, ÁKOS: 6 }
+      }
+    ]
   },
   {
     id: 'alkalom-10',
@@ -1711,28 +830,28 @@ const INITIAL_10_SESSIONS = [
         id: 'm-10-1',
         gameId: 'splendor-marvel',
         gameName: 'Splendor Marvel',
-        placements: { ÁRON: 1, DIMDOM: 2, ZÉTI: 3, BAKAI: 4 },
+        placements: { ÁRON: 1, DIMDOM: 2, ZÉTI: 3, BAKAI: 4 }
       },
       {
         id: 'm-10-2',
         gameId: 'bajos-kis-bestiak',
         gameName: 'Bájos Kis Bestiák',
-        placements: { ÁKOS: 1, DANI: 2, ZÉTI: 3, ÁRON: 4, DIMDOM: 5, BAKAI: 6 },
+        placements: { ÁKOS: 1, DANI: 2, ZÉTI: 3, ÁRON: 4, DIMDOM: 5, BAKAI: 6 }
       },
       {
         id: 'm-10-3',
         gameId: 'camel-up',
         gameName: 'Camel Up',
-        placements: { DIMDOM: 1, ZÉTI: 2, ÁKOS: 3, ÁRON: 4, DANI: 5, BAKAI: 6 },
+        placements: { DIMDOM: 1, ZÉTI: 2, ÁKOS: 3, ÁRON: 4, DANI: 5, BAKAI: 6 }
       },
       {
         id: 'm-10-4',
         gameId: 'trio',
         gameName: 'Trio',
-        placements: { ZÉTI: 1, DANI: 2, DIMDOM: 3, BAKAI: 4, ÁKOS: 5 },
-      },
-    ],
-  },
+        placements: { ZÉTI: 1, DANI: 2, DIMDOM: 3, BAKAI: 4, ÁKOS: 5 }
+      }
+    ]
+  }
 ];
 
 function formatDateHu(dateStr) {
@@ -1752,7 +871,7 @@ function formatDateHu(dateStr) {
       'szept.',
       'okt.',
       'nov.',
-      'dec.',
+      'dec.'
     ];
     return `${y}. ${months[m - 1] || ''} ${d}.`;
   } catch {
@@ -1775,7 +894,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
       map.set(norm.id, {
         ...norm,
         plays: 0,
-        stats: createEmptyCompetitiveStats(norm.maxPlayers),
+        stats: createEmptyCompetitiveStats(norm.maxPlayers)
       });
     } else if (norm.type === 'winloss') {
       const { stats, playerPlays } = createEmptyWinLossStats();
@@ -1783,7 +902,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
         ...norm,
         plays: 0,
         stats,
-        playerPlays,
+        playerPlays
       });
     } else if (norm.type === 'cooperative') {
       const { stats, playerPlays } = createEmptyCoopStats(norm.outcomes);
@@ -1791,7 +910,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
         ...norm,
         plays: 0,
         stats,
-        playerPlays,
+        playerPlays
       });
     } else if (norm.type === 'coop_rounds') {
       const { stats, playerPlays } = createEmptyCoopRoundsStats();
@@ -1801,7 +920,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
         bestRound: 0,
         totalRounds: 0,
         stats,
-        playerPlays,
+        playerPlays
       });
     } else if (norm.type === 'coop_missions') {
       const { stats, playerPlays } = createEmptyCoopMissionsStats();
@@ -1812,18 +931,16 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
         failedMissions: 0,
         maxMission: 0,
         stats,
-        playerPlays,
+        playerPlays
       });
     } else {
-      const { stats, rolePlays, playerPlays } = createEmptyRoleStats(
-        norm.roles
-      );
+      const { stats, rolePlays, playerPlays } = createEmptyRoleStats(norm.roles);
       map.set(norm.id, {
         ...norm,
         plays: 0,
         stats,
         rolePlays,
-        playerPlays,
+        playerPlays
       });
     }
   });
@@ -1843,8 +960,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
         Object.entries(placements).forEach(([member, place]) => {
           const p = Number(place);
           if (p >= 1 && p <= pCount && game.stats[member]) {
-            game.stats[member][`p${p}`] =
-              (game.stats[member][`p${p}`] || 0) + 1;
+            game.stats[member][`p${p}`] = (game.stats[member][`p${p}`] || 0) + 1;
           }
         });
       } else if (game.type === 'winloss') {
@@ -1894,11 +1010,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
           if (game.playerPlays[m] !== undefined) {
             game.playerPlays[m] += 1;
           }
-          if (
-            outcome &&
-            game.stats[m] &&
-            game.stats[m][outcome] !== undefined
-          ) {
+          if (outcome && game.stats[m] && game.stats[m][outcome] !== undefined) {
             game.stats[m][outcome] += 1;
           }
         });
@@ -1941,10 +1053,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
           game.playerPlays[m] += 1;
           if (completed) {
             game.stats[m].completed += 1;
-            game.stats[m].maxMission = Math.max(
-              game.stats[m].maxMission,
-              missionNum
-            );
+            game.stats[m].maxMission = Math.max(game.stats[m].maxMission, missionNum);
           } else {
             game.stats[m].failed += 1;
           }
@@ -1962,8 +1071,7 @@ function computeGamesWithTimelineStats(baseGames, sessions) {
               });
             }
             game.playerPlays[member] += 1;
-            game.rolePlays[member][role] =
-              (game.rolePlays[member][role] || 0) + 1;
+            game.rolePlays[member][role] = (game.rolePlays[member][role] || 0) + 1;
             if (entry.won) {
               game.stats[member][role] = (game.stats[member][role] || 0) + 1;
             }
@@ -2010,7 +1118,7 @@ const MEMBER_DISPLAY_NAME = {
   BAKAI: 'Bakai',
   DANI: 'Dani',
   DIMDOM: 'Dimdom',
-  ZÉTI: 'Zéti',
+  ZÉTI: 'Zéti'
 };
 
 const MEMBER_HOST_KEYWORDS = {
@@ -2019,7 +1127,7 @@ const MEMBER_HOST_KEYWORDS = {
   BAKAI: ['bakai'],
   DANI: ['dani'],
   DIMDOM: ['dimdom'],
-  ZÉTI: ['zeti'],
+  ZÉTI: ['zeti']
 };
 
 function normalizeSimpleText(str) {
@@ -2047,7 +1155,7 @@ function computePlayerStats(games, sessions) {
       bestPlayerCount: 0,
       bestGames: [],
       hostedCount: 0,
-      ownedGamesCount: 0,
+      ownedGamesCount: 0
     };
   });
 
@@ -2142,9 +1250,7 @@ function computePlayerStats(games, sessions) {
 
   // 2. Saját társasok száma és "Legjobb játékos" címek a Polcról
   (games || []).forEach((game) => {
-    const owners = Array.isArray(game.owners)
-      ? game.owners
-      : parseOwners(game.owner);
+    const owners = Array.isArray(game.owners) ? game.owners : parseOwners(game.owner);
     owners.forEach((ownerName) => {
       const normOwner = normalizeSimpleText(ownerName);
       CLUB_MEMBERS.forEach((m) => {
@@ -2166,7 +1272,7 @@ function computePlayerStats(games, sessions) {
               statsMap[r.name].bestGames.push({
                 id: game.id,
                 name: game.name,
-                score: r.score,
+                score: r.score
               });
             }
           });
@@ -2179,9 +1285,7 @@ function computePlayerStats(games, sessions) {
   return CLUB_MEMBERS.map((m) => {
     const s = statsMap[m];
     s.winRate = s.nonCoopPlays > 0 ? (s.wins / s.nonCoopPlays) * 100 : 0;
-    s.bestGames.sort((a, b) =>
-      a.name.localeCompare(b.name, 'hu', { sensitivity: 'base' })
-    );
+    s.bestGames.sort((a, b) => a.name.localeCompare(b.name, 'hu', { sensitivity: 'base' }));
     return s;
   });
 }
@@ -2194,10 +1298,7 @@ function lookupMemberObj(obj, member) {
   if (obj[member] && typeof obj[member] === 'object') return obj[member];
   const lower = member.toLowerCase();
   for (const key of Object.keys(obj)) {
-    if (
-      key.toLowerCase() === lower ||
-      MEMBER_NAME_MAP[key.toLowerCase()] === member
-    ) {
+    if (key.toLowerCase() === lower || MEMBER_NAME_MAP[key.toLowerCase()] === member) {
       if (obj[key] && typeof obj[key] === 'object') return obj[key];
     }
   }
@@ -2209,10 +1310,7 @@ function lookupMemberNumber(obj, member) {
   if (obj[member] !== undefined) return Number(obj[member]) || 0;
   const lower = member.toLowerCase();
   for (const key of Object.keys(obj)) {
-    if (
-      key.toLowerCase() === lower ||
-      MEMBER_NAME_MAP[key.toLowerCase()] === member
-    ) {
+    if (key.toLowerCase() === lower || MEMBER_NAME_MAP[key.toLowerCase()] === member) {
       return Number(obj[key]) || 0;
     }
   }
@@ -2250,10 +1348,7 @@ function normalizeGame(raw) {
     });
 
     const scoreColumns = Array.isArray(raw.scoreColumns)
-      ? raw.scoreColumns
-          .map((s) => String(s || '').trim())
-          .filter(Boolean)
-          .slice(0, 3)
+      ? raw.scoreColumns.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 3)
       : [];
 
     return {
@@ -2269,7 +1364,7 @@ function normalizeGame(raw) {
       coverTheme: raw.coverTheme || 'default',
       coverUrl: raw.coverUrl || '',
       seedVersion: raw.seedVersion || null,
-      stats: normalizedStats,
+      stats: normalizedStats
     };
   }
 
@@ -2300,7 +1395,7 @@ function normalizeGame(raw) {
       coverUrl: raw.coverUrl || '',
       seedVersion: raw.seedVersion || null,
       playerPlays: normalizedPlayerPlays,
-      stats: normalizedStats,
+      stats: normalizedStats
     };
   }
 
@@ -2346,7 +1441,7 @@ function normalizeGame(raw) {
       roles,
       playerPlays: normalizedPlayerPlays,
       rolePlays: normalizedRolePlays,
-      stats: normalizedStats,
+      stats: normalizedStats
     };
   }
 
@@ -2357,12 +1452,9 @@ function normalizeGame(raw) {
       const mRaw = lookupMemberObj(raw.stats, m);
       normalizedStats[m] = {
         totalRounds: Math.max(0, Number(mRaw.totalRounds) || 0),
-        bestRound: Math.max(0, Number(mRaw.bestRound) || 0),
+        bestRound: Math.max(0, Number(mRaw.bestRound) || 0)
       };
-      normalizedPlayerPlays[m] = Math.max(
-        0,
-        lookupMemberNumber(raw.playerPlays, m)
-      );
+      normalizedPlayerPlays[m] = Math.max(0, lookupMemberNumber(raw.playerPlays, m));
     });
     return {
       id: raw.id || `game-${Date.now()}`,
@@ -2379,7 +1471,7 @@ function normalizeGame(raw) {
       coverUrl: raw.coverUrl || '',
       seedVersion: raw.seedVersion || null,
       playerPlays: normalizedPlayerPlays,
-      stats: normalizedStats,
+      stats: normalizedStats
     };
   }
 
@@ -2391,12 +1483,9 @@ function normalizeGame(raw) {
       normalizedStats[m] = {
         completed: Math.max(0, Number(mRaw.completed) || 0),
         failed: Math.max(0, Number(mRaw.failed) || 0),
-        maxMission: Math.max(0, Number(mRaw.maxMission) || 0),
+        maxMission: Math.max(0, Number(mRaw.maxMission) || 0)
       };
-      normalizedPlayerPlays[m] = Math.max(
-        0,
-        lookupMemberNumber(raw.playerPlays, m)
-      );
+      normalizedPlayerPlays[m] = Math.max(0, lookupMemberNumber(raw.playerPlays, m));
     });
     return {
       id: raw.id || `game-${Date.now()}`,
@@ -2414,7 +1503,7 @@ function normalizeGame(raw) {
       coverUrl: raw.coverUrl || '',
       seedVersion: raw.seedVersion || null,
       playerPlays: normalizedPlayerPlays,
-      stats: normalizedStats,
+      stats: normalizedStats
     };
   }
 
@@ -2433,10 +1522,7 @@ function normalizeGame(raw) {
     outcomes.forEach((o) => {
       normalizedStats[m][o] = Math.max(0, Number(mRaw[o]) || 0);
     });
-    normalizedPlayerPlays[m] = Math.max(
-      0,
-      lookupMemberNumber(raw.playerPlays, m)
-    );
+    normalizedPlayerPlays[m] = Math.max(0, lookupMemberNumber(raw.playerPlays, m));
   });
 
   return {
@@ -2453,7 +1539,7 @@ function normalizeGame(raw) {
     seedVersion: raw.seedVersion || null,
     outcomes,
     playerPlays: normalizedPlayerPlays,
-    stats: normalizedStats,
+    stats: normalizedStats
   };
 }
 
@@ -2485,13 +1571,11 @@ function getGameRanking(game) {
         name: member,
         plays: playerPlays,
         wins: p1,
-        score,
+        score
       };
     });
 
-    const active = ranking
-      .filter((r) => r.plays > 0)
-      .sort((a, b) => b.score - a.score);
+    const active = ranking.filter((r) => r.plays > 0).sort((a, b) => b.score - a.score);
     return { ranking, best: active[0] || null };
   }
 
@@ -2507,13 +1591,11 @@ function getGameRanking(game) {
         name: member,
         plays: playerPlays,
         wins,
-        score,
+        score
       };
     });
 
-    const active = ranking
-      .filter((r) => r.plays > 0)
-      .sort((a, b) => b.score - a.score);
+    const active = ranking.filter((r) => r.plays > 0).sort((a, b) => b.score - a.score);
     return { ranking, best: active[0] || null };
   }
 
@@ -2521,10 +1603,7 @@ function getGameRanking(game) {
   const roles = game.roles || [];
   const ranking = CLUB_MEMBERS.map((member) => {
     const mStats = game.stats?.[member] || {};
-    const totalWins = roles.reduce(
-      (acc, r) => acc + (Number(mStats[r]) || 0),
-      0
-    );
+    const totalWins = roles.reduce((acc, r) => acc + (Number(mStats[r]) || 0), 0);
     const playerPlays = Number(game.playerPlays?.[member]) || 0;
     const score = playerPlays > 0 ? (totalWins * 3) / playerPlays : 0;
 
@@ -2532,18 +1611,16 @@ function getGameRanking(game) {
       name: member,
       plays: playerPlays,
       wins: totalWins,
-      score,
+      score
     };
   });
 
-  const active = ranking
-    .filter((r) => r.plays > 0)
-    .sort((a, b) => b.score - a.score);
+  const active = ranking.filter((r) => r.plays > 0).sort((a, b) => b.score - a.score);
   return { ranking, best: active[0] || null };
 }
 
 // Képfájl átméretezése és base64-re konvertálása (Firestore 1MB limit miatt)
-function compressImageFile(file, maxWidth = 640, quality = 0.8) {
+function compressImageFile(file, maxWidth = 1000, quality = 0.82) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -2576,7 +1653,7 @@ const PROCEDURAL_PALETTES = [
   ['#3b0764', '#7e22ce', '#e879f9'],
   ['#431407', '#9a3412', '#fb923c'],
   ['#1e293b', '#334155', '#94a3b8'],
-  ['#4c0519', '#9f1239', '#fda4af'],
+  ['#4c0519', '#9f1239', '#fda4af']
 ];
 
 function hashString(str) {
@@ -2610,8 +1687,7 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
 
   const theme = game?.coverTheme || 'default';
   const nameHash = hashString(game?.name || 'jatek');
-  const [c1, c2, accent] =
-    PROCEDURAL_PALETTES[nameHash % PROCEDURAL_PALETTES.length];
+  const [c1, c2, accent] = PROCEDURAL_PALETTES[nameHash % PROCEDURAL_PALETTES.length];
   const patternType = nameHash % 3;
   const initials = (game?.name || '?')
     .split(/\s+/)
@@ -2622,7 +1698,7 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
   return (
     <div className={`relative overflow-hidden select-none ${className}`}>
       {theme === 'sivatag' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
             <linearGradient id="sivatagBg" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#7c2d12" />
@@ -2632,24 +1708,14 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
           </defs>
           <rect width="400" height="220" fill="url(#sivatagBg)" />
           <circle cx="305" cy="58" r="34" fill="#fde68a" opacity="0.85" />
-          <path
-            d="M0 155 Q110 110 220 148 T400 135 L400 220 L0 220 Z"
-            fill="#92400e"
-          />
-          <path
-            d="M0 175 Q140 145 270 178 T400 165 L400 220 L0 220 Z"
-            fill="#451a03"
-          />
-          <polygon
-            points="150,145 180,95 210,145"
-            fill="#78350f"
-            opacity="0.7"
-          />
+          <path d="M0 155 Q110 110 220 148 T400 135 L400 220 L0 220 Z" fill="#92400e" />
+          <path d="M0 175 Q140 145 270 178 T400 165 L400 220 L0 220 Z" fill="#451a03" />
+          <polygon points="150,145 180,95 210,145" fill="#78350f" opacity="0.7" />
         </svg>
       )}
 
       {theme === 'mars' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
             <radialGradient id="marsPlanet" cx="65%" cy="45%" r="55%">
               <stop offset="0%" stopColor="#fb923c" />
@@ -2683,14 +1749,11 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
       )}
 
       {theme === 'azul' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <rect width="400" height="220" fill="#0c4a6e" />
           {[0, 1, 2, 3, 4].map((col) =>
             [0, 1, 2].map((row) => (
-              <g
-                key={`${col}-${row}`}
-                transform={`translate(${col * 80 + 10}, ${row * 74 + 6})`}
-              >
+              <g key={`${col}-${row}`} transform={`translate(${col * 80 + 10}, ${row * 74 + 6})`}>
                 <rect
                   x="0"
                   y="0"
@@ -2718,7 +1781,7 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
       )}
 
       {theme === 'bestiak' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
             <linearGradient id="bestiakBg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#4c1d95" />
@@ -2738,7 +1801,7 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
       )}
 
       {theme === 'bang' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
             <linearGradient id="bangBg" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#7f1d1d" />
@@ -2752,31 +1815,13 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
             fill="#fbbf24"
             opacity="0.88"
           />
-          <rect
-            x="65"
-            y="110"
-            width="44"
-            height="44"
-            rx="8"
-            fill="#fef3c7"
-            opacity="0.85"
-            transform="rotate(-14 87 132)"
-          />
-          <rect
-            x="292"
-            y="102"
-            width="44"
-            height="44"
-            rx="8"
-            fill="#fef3c7"
-            opacity="0.85"
-            transform="rotate(12 314 124)"
-          />
+          <rect x="65" y="110" width="44" height="44" rx="8" fill="#fef3c7" opacity="0.85" transform="rotate(-14 87 132)" />
+          <rect x="292" y="102" width="44" height="44" rx="8" fill="#fef3c7" opacity="0.85" transform="rotate(12 314 124)" />
         </svg>
       )}
 
       {theme === 'camelup' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
             <linearGradient id="camelBg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#eab308" />
@@ -2785,16 +1830,8 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
             </linearGradient>
           </defs>
           <rect width="400" height="220" fill="url(#camelBg)" />
-          <polygon
-            points="85,180 185,48 285,180"
-            fill="#fde047"
-            opacity="0.35"
-          />
-          <polygon
-            points="185,180 275,72 365,180"
-            fill="#fed7aa"
-            opacity="0.28"
-          />
+          <polygon points="85,180 185,48 285,180" fill="#fde047" opacity="0.35" />
+          <polygon points="185,180 275,72 365,180" fill="#fed7aa" opacity="0.28" />
           <rect x="130" y="128" width="46" height="22" rx="6" fill="#2563eb" />
           <rect x="136" y="108" width="46" height="22" rx="6" fill="#16a34a" />
           <rect x="142" y="88" width="46" height="22" rx="6" fill="#facc15" />
@@ -2802,7 +1839,7 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
       )}
 
       {theme === 'catlady' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
             <linearGradient id="catBg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#be185d" />
@@ -2812,31 +1849,17 @@ function GameCoverArt({ game, className = 'w-full h-48' }) {
           </defs>
           <rect width="400" height="220" fill="url(#catBg)" />
           <circle cx="200" cy="115" r="46" fill="#fbcfe8" opacity="0.25" />
-          <polygon
-            points="164,90 176,55 196,80"
-            fill="#fbcfe8"
-            opacity="0.45"
-          />
-          <polygon
-            points="236,90 224,55 204,80"
-            fill="#fbcfe8"
-            opacity="0.45"
-          />
+          <polygon points="164,90 176,55 196,80" fill="#fbcfe8" opacity="0.45" />
+          <polygon points="236,90 224,55 204,80" fill="#fbcfe8" opacity="0.45" />
           <circle cx="185" cy="112" r="5" fill="#fff" />
           <circle cx="215" cy="112" r="5" fill="#fff" />
         </svg>
       )}
 
       {theme === 'default' && (
-        <svg viewBox="0 0 400 220" className="w-full h-full object-cover">
+        <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" className="w-full h-full block">
           <defs>
-            <linearGradient
-              id={`procBg-${nameHash}`}
-              x1="0"
-              y1="0"
-              x2="1"
-              y2="1"
-            >
+            <linearGradient id={`procBg-${nameHash}`} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor={c1} />
               <stop offset="100%" stopColor={c2} />
             </linearGradient>
@@ -2975,10 +1998,7 @@ export default function App() {
     let isMounted = true;
     const initAuth = async () => {
       try {
-        if (
-          typeof __initial_auth_token !== 'undefined' &&
-          __initial_auth_token
-        ) {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
         } else {
           await signInAnonymously(auth);
@@ -2986,9 +2006,7 @@ export default function App() {
       } catch (err) {
         console.error('Auth hiba:', err);
         if (isMounted) {
-          setDbError(
-            'Nem sikerült csatlakozni a felhős adatbázishoz (helyi mód aktív).'
-          );
+          setDbError('Nem sikerült csatlakozni a felhős adatbázishoz (helyi mód aktív).');
           setRawGames(ALL_88_GAMES.map(normalizeGame));
           setSessions(INITIAL_10_SESSIONS);
           setLoading(false);
@@ -3011,22 +2029,13 @@ export default function App() {
   const seedInitialGames = async (isManualReset = false) => {
     if (!db || !user) {
       setRawGames(ALL_88_GAMES.map(normalizeGame));
-      if (isManualReset)
-        showToast('A teljes 88 játékos polc sikeresen visszaállítva!');
+      if (isManualReset) showToast('A teljes 88 játékos polc sikeresen visszaállítva!');
       return;
     }
     try {
       const batch = writeBatch(db);
       ALL_88_GAMES.forEach((g) => {
-        const ref = doc(
-          db,
-          'artifacts',
-          appId,
-          'public',
-          'data',
-          'games',
-          g.id
-        );
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'games', g.id);
         batch.set(ref, g);
       });
       await batch.commit();
@@ -3043,22 +2052,13 @@ export default function App() {
   const seedInitialSessions = async (isManualReset = false) => {
     if (!db || !user) {
       setSessions(INITIAL_10_SESSIONS);
-      if (isManualReset)
-        showToast('Az első 10 alkalom sikeresen visszaállítva!');
+      if (isManualReset) showToast('Az első 10 alkalom sikeresen visszaállítva!');
       return;
     }
     try {
       const batch = writeBatch(db);
       INITIAL_10_SESSIONS.forEach((s) => {
-        const ref = doc(
-          db,
-          'artifacts',
-          appId,
-          'public',
-          'data',
-          'sessions',
-          s.id
-        );
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'sessions', s.id);
         batch.set(ref, s);
       });
       await batch.commit();
@@ -3074,32 +2074,15 @@ export default function App() {
   // 2. Firestore adatfigyelés: Játékok (Polc) + Alkalmak (Idővonal)
   useEffect(() => {
     if (!db || !user) return;
-    const gamesCol = collection(
-      db,
-      'artifacts',
-      appId,
-      'public',
-      'data',
-      'games'
-    );
-    const sessionsCol = collection(
-      db,
-      'artifacts',
-      appId,
-      'public',
-      'data',
-      'sessions'
-    );
+    const gamesCol = collection(db, 'artifacts', appId, 'public', 'data', 'games');
+    const sessionsCol = collection(db, 'artifacts', appId, 'public', 'data', 'sessions');
 
     const unsubGames = onSnapshot(
       gamesCol,
       async (snapshot) => {
         const list = [];
         snapshot.forEach((docSnap) => {
-          const normalized = normalizeGame({
-            id: docSnap.id,
-            ...docSnap.data(),
-          });
+          const normalized = normalizeGame({ id: docSnap.id, ...docSnap.data() });
           if (normalized) list.push(normalized);
         });
 
@@ -3107,11 +2090,7 @@ export default function App() {
         if (
           (list.length === 0 ||
             (list.length <= 7 && !hasFullSeed) ||
-            (!hasFullSeed &&
-              list.some(
-                (g) =>
-                  g.seedVersion === 'all_88' || g.seedVersion === 'all_88_v2'
-              ))) &&
+            (!hasFullSeed && list.some((g) => g.seedVersion === 'all_88' || g.seedVersion === 'all_88_v2'))) &&
           !hasSeededRef.current
         ) {
           hasSeededRef.current = true;
@@ -3138,17 +2117,11 @@ export default function App() {
         snapshot.forEach((docSnap) => {
           list.push({ id: docSnap.id, ...docSnap.data() });
         });
-        const hasLatestTimeline = list.some(
-          (s) => s.seedVersion === TIMELINE_SEED_VERSION
-        );
+        const hasLatestTimeline = list.some((s) => s.seedVersion === TIMELINE_SEED_VERSION);
         if (
           (list.length === 0 ||
             (!hasLatestTimeline &&
-              list.some(
-                (s) =>
-                  s.seedVersion === 'timeline_10_v1' ||
-                  s.seedVersion === 'timeline_10_v2'
-              ))) &&
+              list.some((s) => s.seedVersion === 'timeline_10_v1' || s.seedVersion === 'timeline_10_v2'))) &&
           !hasSeededTimelineRef.current
         ) {
           hasSeededTimelineRef.current = true;
@@ -3183,30 +2156,14 @@ export default function App() {
           ? prev.map((g) => (g.id === normalized.id ? normalized : g))
           : [...prev, normalized];
       });
-      showToast(
-        isNew
-          ? `„${normalized.name}” hozzáadva a polchoz!`
-          : `„${normalized.name}” elmentve!`
-      );
+      showToast(isNew ? `„${normalized.name}” hozzáadva a polchoz!` : `„${normalized.name}” elmentve!`);
       return true;
     }
 
     try {
-      const ref = doc(
-        db,
-        'artifacts',
-        appId,
-        'public',
-        'data',
-        'games',
-        normalized.id
-      );
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'games', normalized.id);
       await setDoc(ref, normalized);
-      showToast(
-        isNew
-          ? `„${normalized.name}” hozzáadva a polchoz!`
-          : `„${normalized.name}” elmentve!`
-      );
+      showToast(isNew ? `„${normalized.name}” hozzáadva a polchoz!` : `„${normalized.name}” elmentve!`);
       return true;
     } catch (err) {
       console.error('Mentési hiba:', err);
@@ -3224,9 +2181,7 @@ export default function App() {
       return;
     }
     try {
-      await deleteDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'games', gameId)
-      );
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'games', gameId));
       showToast(`„${gameName}” törölve a polcról.`);
     } catch (err) {
       console.error('Törlési hiba:', err);
@@ -3245,24 +2200,20 @@ export default function App() {
           : [...prev, sessionData];
       });
       showToast(
-        isNew ? `${label} hozzáadva az idővonalhoz!` : `${label} frissítve!`
+        isNew
+          ? `${label} hozzáadva az idővonalhoz!`
+          : `${label} frissítve!`
       );
       return true;
     }
 
     try {
-      const ref = doc(
-        db,
-        'artifacts',
-        appId,
-        'public',
-        'data',
-        'sessions',
-        sessionData.id
-      );
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'sessions', sessionData.id);
       await setDoc(ref, sessionData);
       showToast(
-        isNew ? `${label} hozzáadva az idővonalhoz!` : `${label} frissítve!`
+        isNew
+          ? `${label} hozzáadva az idővonalhoz!`
+          : `${label} frissítve!`
       );
       return true;
     } catch (err) {
@@ -3281,9 +2232,7 @@ export default function App() {
       return;
     }
     try {
-      await deleteDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'sessions', session.id)
-      );
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'sessions', session.id));
       showToast(`${label} törölve az idővonalról.`);
     } catch (err) {
       console.error('Alkalom törlési hiba:', err);
@@ -3293,9 +2242,7 @@ export default function App() {
 
   // Parti mentése egy alkalomba (létrehozás vagy szerkesztés)
   const handleSaveMatch = async (session, matchData, isNew = false) => {
-    const existingMatches = Array.isArray(session.matches)
-      ? session.matches
-      : [];
+    const existingMatches = Array.isArray(session.matches) ? session.matches : [];
     const nextMatches = isNew
       ? [...existingMatches, matchData]
       : existingMatches.map((m) => (m.id === matchData.id ? matchData : m));
@@ -3318,9 +2265,7 @@ export default function App() {
     const updatedSession = { ...session, matches: nextMatches };
     const ok = await handleSaveSession(updatedSession, false);
     if (ok) {
-      showToast(
-        `„${gameName}” parti törölve — a Polc statisztikái frissültek.`
-      );
+      showToast(`„${gameName}” parti törölve — a Polc statisztikái frissültek.`);
     }
   };
 
@@ -3341,16 +2286,13 @@ export default function App() {
       .sort((a, b) => a.localeCompare(b, 'hu', { sensitivity: 'base' }));
     return {
       owners: [...DEFAULT_OWNER_NAMES, ...extra],
-      hasUnknownOwner: unknown,
+      hasUnknownOwner: unknown
     };
   }, [games]);
 
   // Összesített fejléc-statisztikák
   const summaryStats = useMemo(() => {
-    const totalPlays = games.reduce(
-      (sum, g) => sum + (Number(g.plays) || 0),
-      0
-    );
+    const totalPlays = games.reduce((sum, g) => sum + (Number(g.plays) || 0), 0);
     const playedGames = games.filter((g) => (Number(g.plays) || 0) > 0).length;
     const regularSessions = sessions.filter((s) => !s.isBonus).length;
     const bonusSessions = sessions.filter((s) => s.isBonus).length;
@@ -3359,7 +2301,7 @@ export default function App() {
       playedGames,
       totalPlays,
       totalSessions: regularSessions,
-      bonusSessions,
+      bonusSessions
     };
   }, [games, sessions]);
 
@@ -3388,9 +2330,7 @@ export default function App() {
           (s.location || '').toLowerCase().includes(q) ||
           (s.notes || '').toLowerCase().includes(q) ||
           (s.date || '').includes(q);
-        const inAttendees = (s.attendees || []).some((a) =>
-          a.toLowerCase().includes(q)
-        );
+        const inAttendees = (s.attendees || []).some((a) => a.toLowerCase().includes(q));
         const inMatches = (s.matches || []).some((m) =>
           (m.gameName || '').toLowerCase().includes(q)
         );
@@ -3400,8 +2340,7 @@ export default function App() {
         const dateCmp = (a.date || '').localeCompare(b.date || '');
         if (dateCmp !== 0) return timelineSort === 'asc' ? dateCmp : -dateCmp;
         const bonusCmp = (a.isBonus ? 1 : 0) - (b.isBonus ? 1 : 0);
-        if (bonusCmp !== 0)
-          return timelineSort === 'asc' ? bonusCmp : -bonusCmp;
+        if (bonusCmp !== 0) return timelineSort === 'asc' ? bonusCmp : -bonusCmp;
         const numCmp = (Number(a.number) || 0) - (Number(b.number) || 0);
         return timelineSort === 'asc' ? numCmp : -numCmp;
       });
@@ -3421,14 +2360,10 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     return [...games]
       .filter((g) => {
-        if (typeFilter === 'competitive' && !isCompetitiveType(g.type))
-          return false;
-        if (typeFilter === 'cooperative' && !isCooperativeType(g.type))
-          return false;
+        if (typeFilter === 'competitive' && !isCompetitiveType(g.type)) return false;
+        if (typeFilter === 'cooperative' && !isCooperativeType(g.type)) return false;
         if (typeFilter === 'role' && g.type !== 'role') return false;
-        const gameOwners = Array.isArray(g.owners)
-          ? g.owners
-          : parseOwners(g.owner);
+        const gameOwners = Array.isArray(g.owners) ? g.owners : parseOwners(g.owner);
         if (ownerFilter === '__unknown__') {
           if (gameOwners.length > 0) return false;
         } else if (ownerFilter !== 'all') {
@@ -3452,9 +2387,7 @@ export default function App() {
         }
         if (sortBy === 'plays') {
           const diff = (Number(b.plays) || 0) - (Number(a.plays) || 0);
-          return diff !== 0
-            ? diff
-            : a.name.localeCompare(b.name, 'hu', { sensitivity: 'base' });
+          return diff !== 0 ? diff : a.name.localeCompare(b.name, 'hu', { sensitivity: 'base' });
         }
         if (sortBy === 'players') {
           if (b.maxPlayers !== a.maxPlayers) return b.maxPlayers - a.maxPlayers;
@@ -3478,7 +2411,7 @@ export default function App() {
     });
     return Array.from(map.entries()).map(([letter, items]) => ({
       letter,
-      games: items,
+      games: items
     }));
   }, [filteredGames, isAlphabeticalSort]);
 
@@ -3495,7 +2428,36 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 selection:text-amber-200">
+    <div className="min-h-screen w-full bg-slate-950 text-slate-100 font-sans selection:bg-amber-500/30 selection:text-amber-200">
+      {/* Teljes képernyős sötét háttér és görgetősáv (felülírja a Vite alapértelmezett fehér margóit/sávjait) */}
+      <style>{`
+        html, body, #root {
+          margin: 0 !important;
+          padding: 0 !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          min-height: 100vh !important;
+          display: block !important;
+          background-color: #020617 !important;
+          color-scheme: dark;
+          overflow-x: clip;
+        }
+        ::-webkit-scrollbar {
+          width: 10px;
+          height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+          background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+          background: #1e293b;
+          border-radius: 9999px;
+          border: 2px solid #020617;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: #334155;
+        }
+      `}</style>
       {/* FELSŐ NAVIGÁCIÓS SÁV */}
       <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -3510,11 +2472,8 @@ export default function App() {
               </h1>
               <p className="text-[11px] text-slate-400 truncate">
                 {summaryStats.totalSessions} alkalom
-                {summaryStats.bonusSessions > 0
-                  ? ` (+${summaryStats.bonusSessions} bónusz)`
-                  : ''}{' '}
-                • {summaryStats.totalPlays} parti • {summaryStats.playedGames}/
-                {summaryStats.totalGames} játék
+                {summaryStats.bonusSessions > 0 ? ` (+${summaryStats.bonusSessions} bónusz)` : ''} •{' '}
+                {summaryStats.totalPlays} parti • {summaryStats.playedGames}/{summaryStats.totalGames} játék
               </p>
             </div>
           </div>
@@ -3647,13 +2606,11 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
-                  A Polc összes statisztikája (játszmaszámok és helyezések)
-                  élőben az <strong className="text-amber-300">Idővonal</strong>{' '}
-                  ({summaryStats.totalSessions} alkalom
-                  {summaryStats.bonusSessions > 0
-                    ? ` + ${summaryStats.bonusSessions} bónusz`
-                    : ''}
-                  ) partijaiból számolódik.
+                  A Polc összes statisztikája (játszmaszámok és helyezések) élőben az{' '}
+                  <strong className="text-amber-300">Idővonal</strong> ({summaryStats.totalSessions}{' '}
+                  alkalom
+                  {summaryStats.bonusSessions > 0 ? ` + ${summaryStats.bonusSessions} bónusz` : ''})
+                  partijaiból számolódik.
                 </span>
               </div>
               <button
@@ -3758,101 +2715,94 @@ export default function App() {
               </div>
             </section>
 
-            {/* RAGADÓS A–Z GYORSUGRÓ SÁV (CSAK ABC RENDEZÉSNÉL) */}
-            {!loading && isAlphabeticalSort && groupedGames.length > 0 && (
-              <div className="sticky top-[65px] z-20 -mx-1 px-1 py-2.5 mb-6 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/70">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1.5 shrink-0">
-                    Ugrás:
-                  </span>
-                  {groupedGames.map(({ letter, games: items }) => (
-                    <button
-                      key={letter}
-                      type="button"
-                      onClick={() => scrollToLetter(letter)}
-                      title={`${letter} (${items.length} játék)`}
-                      className="w-8 h-8 rounded-lg bg-slate-900 hover:bg-amber-500 text-slate-300 hover:text-slate-950 border border-slate-800 hover:border-amber-400 text-xs font-bold shrink-0 flex items-center justify-center transition-all cursor-pointer"
-                    >
-                      {letter}
-                    </button>
+        {/* RAGADÓS A–Z GYORSUGRÓ SÁV (CSAK ABC RENDEZÉSNÉL) */}
+        {!loading && isAlphabeticalSort && groupedGames.length > 0 && (
+          <div className="sticky top-[65px] z-20 -mx-1 px-1 py-2.5 mb-6 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/70">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1.5 shrink-0">
+                Ugrás:
+              </span>
+              {groupedGames.map(({ letter, games: items }) => (
+                <button
+                  key={letter}
+                  type="button"
+                  onClick={() => scrollToLetter(letter)}
+                  title={`${letter} (${items.length} játék)`}
+                  className="w-8 h-8 rounded-lg bg-slate-900 hover:bg-amber-500 text-slate-300 hover:text-slate-950 border border-slate-800 hover:border-amber-400 text-xs font-bold shrink-0 flex items-center justify-center transition-all cursor-pointer"
+                >
+                  {letter}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* JÁTÉK KÁRTYÁK RÁCSA (POLC) */}
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <div
+                key={n}
+                className="h-80 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredGames.length === 0 ? (
+          <div className="text-center py-20 bg-slate-900/40 border border-slate-800/60 rounded-2xl">
+            <Dices className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+            <h3 className="text-lg font-semibold text-slate-300">
+              Nincs a szűrésnek megfelelő játék
+            </h3>
+            <p className="text-sm text-slate-500 mt-1">
+              Próbálj más keresőszót, vagy vegyél fel egy új társasjátékot a polcra!
+            </p>
+          </div>
+        ) : isAlphabeticalSort ? (
+          /* BETŰRENDES SZEKCIÓK */
+          <div className="space-y-10">
+            {groupedGames.map(({ letter, games: letterGames }) => (
+              <section key={letter} id={`letter-group-${letter}`} className="scroll-mt-32">
+                {/* Betű szekció fejléc */}
+                <div className="flex items-center gap-3.5 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-600/10 border border-amber-500/40 flex items-center justify-center text-lg font-black text-amber-400 shadow-sm shrink-0">
+                    {letter}
+                  </div>
+                  <div className="flex items-baseline gap-2 shrink-0">
+                    <span className="text-sm font-bold text-slate-200">
+                      {letter === '#' ? 'Számmal kezdődő' : `${letter} betűs játékok`}
+                    </span>
+                    <span className="text-xs font-medium text-slate-400">
+                      — {letterGames.length} játék
+                    </span>
+                  </div>
+                  <div className="h-px flex-1 bg-gradient-to-r from-slate-800 via-slate-800/60 to-transparent" />
+                </div>
+
+                {/* Kártyák rácsa az adott betűhöz */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                  {letterGames.map((game) => (
+                    <GameCard
+                      key={game.id}
+                      game={game}
+                      onSelect={() => setSelectedGameId(game.id)}
+                    />
                   ))}
                 </div>
-              </div>
-            )}
-
-            {/* JÁTÉK KÁRTYÁK RÁCSA (POLC) */}
-            {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <div
-                    key={n}
-                    className="h-80 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : filteredGames.length === 0 ? (
-              <div className="text-center py-20 bg-slate-900/40 border border-slate-800/60 rounded-2xl">
-                <Dices className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                <h3 className="text-lg font-semibold text-slate-300">
-                  Nincs a szűrésnek megfelelő játék
-                </h3>
-                <p className="text-sm text-slate-500 mt-1">
-                  Próbálj más keresőszót, vagy vegyél fel egy új társasjátékot a
-                  polcra!
-                </p>
-              </div>
-            ) : isAlphabeticalSort ? (
-              /* BETŰRENDES SZEKCIÓK */
-              <div className="space-y-10">
-                {groupedGames.map(({ letter, games: letterGames }) => (
-                  <section
-                    key={letter}
-                    id={`letter-group-${letter}`}
-                    className="scroll-mt-32"
-                  >
-                    {/* Betű szekció fejléc */}
-                    <div className="flex items-center gap-3.5 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-600/10 border border-amber-500/40 flex items-center justify-center text-lg font-black text-amber-400 shadow-sm shrink-0">
-                        {letter}
-                      </div>
-                      <div className="flex items-baseline gap-2 shrink-0">
-                        <span className="text-sm font-bold text-slate-200">
-                          {letter === '#'
-                            ? 'Számmal kezdődő'
-                            : `${letter} betűs játékok`}
-                        </span>
-                        <span className="text-xs font-medium text-slate-400">
-                          — {letterGames.length} játék
-                        </span>
-                      </div>
-                      <div className="h-px flex-1 bg-gradient-to-r from-slate-800 via-slate-800/60 to-transparent" />
-                    </div>
-
-                    {/* Kártyák rácsa az adott betűhöz */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                      {letterGames.map((game) => (
-                        <GameCard
-                          key={game.id}
-                          game={game}
-                          onSelect={() => setSelectedGameId(game.id)}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              /* EGYSÉGES RÁCS (LEGTÖBB JÁTSZMA / JÁTÉKOSSZÁM) */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                {filteredGames.map((game) => (
-                  <GameCard
-                    key={game.id}
-                    game={game}
-                    onSelect={() => setSelectedGameId(game.id)}
-                  />
-                ))}
-              </div>
-            )}
+              </section>
+            ))}
+          </div>
+        ) : (
+          /* EGYSÉGES RÁCS (LEGTÖBB JÁTSZMA / JÁTÉKOSSZÁM) */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {filteredGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                onSelect={() => setSelectedGameId(game.id)}
+              />
+            ))}
+          </div>
+        )}
           </>
         ) : activeTab === 'idovonal' ? (
           /* ================================================================
@@ -3870,12 +2820,8 @@ export default function App() {
             onAddSession={() => setEditingSession('new')}
             onEditSession={(session) => setEditingSession(session)}
             onDeleteSession={handleDeleteSession}
-            onAddMatch={(session) =>
-              setMatchModalState({ session, match: null })
-            }
-            onEditMatch={(session, match) =>
-              setMatchModalState({ session, match })
-            }
+            onAddMatch={(session) => setMatchModalState({ session, match: null })}
+            onEditMatch={(session, match) => setMatchModalState({ session, match })}
             onDeleteMatch={handleDeleteMatch}
             onOpenGame={(gameId) => setSelectedGameId(gameId)}
           />
@@ -3938,11 +2884,7 @@ export default function App() {
           games={games}
           onClose={() => setMatchModalState(null)}
           onSave={async (matchData, isNew) => {
-            const ok = await handleSaveMatch(
-              matchModalState.session,
-              matchData,
-              isNew
-            );
+            const ok = await handleSaveMatch(matchModalState.session, matchData, isNew);
             if (ok) setMatchModalState(null);
           }}
         />
@@ -3959,9 +2901,8 @@ export default function App() {
               </h3>
             </div>
             <p className="text-sm text-slate-300 leading-relaxed mb-6">
-              Biztosan visszaállítod a 88 játékot és az első 10 alkalom adatait?
-              A Polc statisztikái ezután automatikusan a 10 alkalom alapján
-              frissülnek.
+              Biztosan visszaállítod a 88 játékot és az első 10 alkalom adatait? A Polc
+              statisztikái ezután automatikusan a 10 alkalom alapján frissülnek.
             </p>
             <div className="flex items-center justify-end gap-3">
               <button
@@ -4013,11 +2954,7 @@ function GameCard({ game, onSelect }) {
     game.type === 'cooperative'
       ? Math.max(
           ...CLUB_MEMBERS.map(
-            (m) =>
-              Number(
-                game.stats?.[m]?.['Győzelem'] ||
-                  game.stats?.[m]?.['Teljesített']
-              ) || 0
+            (m) => Number(game.stats?.[m]?.['Győzelem'] || game.stats?.[m]?.['Teljesített']) || 0
           ),
           0
         )
@@ -4089,9 +3026,7 @@ function GameCard({ game, onSelect }) {
               Körök rekord
             </span>
             <span className="text-xs font-bold text-teal-200">
-              {game.bestRound > 0
-                ? `${game.bestRound}. kör`
-                : `${game.plays} parti`}
+              {game.bestRound > 0 ? `${game.bestRound}. kör` : `${game.plays} parti`}
             </span>
           </div>
         ) : game.type === 'coop_missions' ? (
@@ -4114,18 +3049,14 @@ function GameCard({ game, onSelect }) {
                 <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none">
                   Legjobb játékos
                 </p>
-                <p className="text-sm font-bold text-white truncate mt-0.5">
-                  {best.name}
-                </p>
+                <p className="text-sm font-bold text-white truncate mt-0.5">{best.name}</p>
               </div>
             </div>
             <div className="text-right shrink-0 pl-2">
               <span className="text-sm font-extrabold text-slate-100">
                 {best.score.toFixed(2)}
               </span>
-              <span className="block text-[10px] text-slate-400 leading-none">
-                pont
-              </span>
+              <span className="block text-[10px] text-slate-400 leading-none">pont</span>
             </div>
           </div>
         ) : (
@@ -4139,9 +3070,7 @@ function GameCard({ game, onSelect }) {
             <BarChart3 className="w-3.5 h-3.5" />
             Részletes statisztika
           </span>
-          <span className="text-slate-600 group-hover:translate-x-0.5 transition-transform">
-            →
-          </span>
+          <span className="text-slate-600 group-hover:translate-x-0.5 transition-transform">→</span>
         </div>
       </div>
     </article>
@@ -4151,14 +3080,7 @@ function GameCard({ game, onSelect }) {
 // ============================================================================
 // RÉSZLETES STATISZTIKA ÉS SZERKESZTŐ MODAL KOMPONENS
 // ============================================================================
-function GameDetailModal({
-  game,
-  sessions = [],
-  existingOwners = [],
-  onClose,
-  onSave,
-  onDelete,
-}) {
+function GameDetailModal({ game, sessions = [], existingOwners = [], onClose, onSave, onDelete }) {
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(() => normalizeGame(game));
@@ -4176,9 +3098,7 @@ function GameDetailModal({
       });
     });
     return items.sort((a, b) => {
-      const dateCmp = (b.session.date || '').localeCompare(
-        a.session.date || ''
-      );
+      const dateCmp = (b.session.date || '').localeCompare(a.session.date || '');
       if (dateCmp !== 0) return dateCmp;
       return (b.session.number || 0) - (a.session.number || 0);
     });
@@ -4195,10 +3115,7 @@ function GameDetailModal({
   const TypeIcon = typeInfo.icon;
   const placementCount = getPlacementCount(currentData.maxPlayers);
 
-  const { ranking, best } = useMemo(
-    () => getGameRanking(currentData),
-    [currentData]
-  );
+  const { ranking, best } = useMemo(() => getGameRanking(currentData), [currentData]);
 
   const chartData = useMemo(() => {
     return [...ranking]
@@ -4208,7 +3125,7 @@ function GameDetailModal({
         name: item.name,
         score: Number(item.score.toFixed(2)),
         plays: item.plays,
-        wins: item.wins,
+        wins: item.wins
       }));
   }, [ranking]);
 
@@ -4232,7 +3149,7 @@ function GameDetailModal({
         return {
           ...prev,
           type: 'competitive',
-          stats: createEmptyCompetitiveStats(prev.maxPlayers),
+          stats: createEmptyCompetitiveStats(prev.maxPlayers)
         };
       }
       if (newType === 'winloss') {
@@ -4241,7 +3158,7 @@ function GameDetailModal({
           ...prev,
           type: 'winloss',
           stats,
-          playerPlays,
+          playerPlays
         };
       }
       if (newType === 'cooperative') {
@@ -4252,7 +3169,7 @@ function GameDetailModal({
           type: 'cooperative',
           outcomes,
           stats,
-          playerPlays,
+          playerPlays
         };
       }
       if (newType === 'coop_rounds') {
@@ -4263,7 +3180,7 @@ function GameDetailModal({
           bestRound: 0,
           totalRounds: 0,
           stats,
-          playerPlays,
+          playerPlays
         };
       }
       if (newType === 'coop_missions') {
@@ -4275,7 +3192,7 @@ function GameDetailModal({
           failedMissions: 0,
           maxMission: 0,
           stats,
-          playerPlays,
+          playerPlays
         };
       }
       const roles = ['Sheriff', 'Deputy', 'Bandita', 'Renegát'];
@@ -4286,7 +3203,7 @@ function GameDetailModal({
         roles,
         stats,
         rolePlays,
-        playerPlays,
+        playerPlays
       };
     });
     setNewTagInput('');
@@ -4317,9 +3234,7 @@ function GameDetailModal({
     const label = newTagInput.trim();
     if (!label) return;
     if (draft.type === 'competitive') {
-      const currentCols = Array.isArray(draft.scoreColumns)
-        ? draft.scoreColumns
-        : [];
+      const currentCols = Array.isArray(draft.scoreColumns) ? draft.scoreColumns : [];
       if (currentCols.length >= 3 || currentCols.includes(label)) return;
       setDraft({ ...draft, scoreColumns: [...currentCols, label] });
     } else if (draft.type === 'cooperative') {
@@ -4345,13 +3260,8 @@ function GameDetailModal({
   // Végkimenetel vagy szerep törlése
   const handleRemoveDynamicRow = (label) => {
     if (draft.type === 'competitive') {
-      const currentCols = Array.isArray(draft.scoreColumns)
-        ? draft.scoreColumns
-        : [];
-      setDraft({
-        ...draft,
-        scoreColumns: currentCols.filter((c) => c !== label),
-      });
+      const currentCols = Array.isArray(draft.scoreColumns) ? draft.scoreColumns : [];
+      setDraft({ ...draft, scoreColumns: currentCols.filter((c) => c !== label) });
     } else if (draft.type === 'cooperative') {
       if (draft.outcomes.length <= 1) return;
       const nextOutcomes = draft.outcomes.filter((o) => o !== label);
@@ -4382,9 +3292,9 @@ function GameDetailModal({
         ...prev.stats,
         [member]: {
           ...(prev.stats?.[member] || {}),
-          [key]: num,
-        },
-      },
+          [key]: num
+        }
+      }
     }));
   };
 
@@ -4394,8 +3304,8 @@ function GameDetailModal({
       ...prev,
       playerPlays: {
         ...(prev.playerPlays || {}),
-        [member]: num,
-      },
+        [member]: num
+      }
     }));
   };
 
@@ -4420,8 +3330,8 @@ function GameDetailModal({
         className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Felső borítósáv */}
-        <div className="relative h-44 sm:h-52">
+        {/* Felső borítósáv (gépen 2:1 képaránnyal) */}
+        <div className="relative w-full h-48 sm:h-56 md:h-auto md:aspect-[2/1] overflow-hidden">
           <GameCoverArt game={currentData} className="w-full h-full" />
 
           <button
@@ -4485,9 +3395,7 @@ function GameDetailModal({
                   <input
                     type="text"
                     value={draft.name}
-                    onChange={(e) =>
-                      setDraft({ ...draft, name: e.target.value })
-                    }
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
@@ -4500,7 +3408,7 @@ function GameDetailModal({
                       setDraft({
                         ...draft,
                         owners: nextOwners,
-                        owner: formatOwnersLabel(nextOwners),
+                        owner: formatOwnersLabel(nextOwners)
                       })
                     }
                   />
@@ -4517,15 +3425,9 @@ function GameDetailModal({
                   >
                     <option value="competitive">Kompetitív (helyezés)</option>
                     <option value="winloss">Kompetitív (nyer/veszt)</option>
-                    <option value="cooperative">
-                      Kooperatív (végkimenetel)
-                    </option>
-                    <option value="coop_rounds">
-                      Kooperatív (körök / meddig jutunk)
-                    </option>
-                    <option value="coop_missions">
-                      Kooperatív (küldetések)
-                    </option>
+                    <option value="cooperative">Kooperatív (végkimenetel)</option>
+                    <option value="coop_rounds">Kooperatív (körök / meddig jutunk)</option>
+                    <option value="coop_missions">Kooperatív (küldetések)</option>
                     <option value="role">Szerepalapú (szerep + nyert-e)</option>
                   </select>
                 </div>
@@ -4539,10 +3441,7 @@ function GameDetailModal({
                     min="0"
                     value={draft.plays}
                     onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        plays: Math.max(0, Number(e.target.value) || 0),
-                      })
+                      setDraft({ ...draft, plays: Math.max(0, Number(e.target.value) || 0) })
                     }
                     className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
                   />
@@ -4563,7 +3462,7 @@ function GameDetailModal({
                         setDraft((prev) => ({
                           ...prev,
                           minPlayers: minVal,
-                          maxPlayers: Math.max(minVal, prev.maxPlayers),
+                          maxPlayers: Math.max(minVal, prev.maxPlayers)
                         }));
                       }}
                       className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
@@ -4587,9 +3486,9 @@ function GameDetailModal({
 
               {draft.type === 'competitive' && draft.maxPlayers > 6 && (
                 <p className="text-xs text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5">
-                  A 6 klubtag miatt a statisztikában legfeljebb 6 helyezés (1–6.
-                  hely) jelenik meg, de a játék kártyáján a megadott{' '}
-                  {draft.minPlayers}–{draft.maxPlayers} fős játékosszám látszik.
+                  A 6 klubtag miatt a statisztikában legfeljebb 6 helyezés (1–6. hely) jelenik meg,
+                  de a játék kártyáján a megadott {draft.minPlayers}–{draft.maxPlayers} fős
+                  játékosszám látszik.
                 </p>
               )}
 
@@ -4672,9 +3571,7 @@ function GameDetailModal({
                   <input
                     type="url"
                     value={draft.coverUrl}
-                    onChange={(e) =>
-                      setDraft({ ...draft, coverUrl: e.target.value })
-                    }
+                    onChange={(e) => setDraft({ ...draft, coverUrl: e.target.value })}
                     placeholder="Kép URL beillesztése (https://...)"
                     className="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
                   />
@@ -4695,15 +3592,10 @@ function GameDetailModal({
               {(draft.type === 'cooperative' || draft.type === 'role') && (
                 <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
                   <label className="block text-xs font-semibold text-slate-300 uppercase">
-                    {draft.type === 'cooperative'
-                      ? 'Végkimenetelek kezelése'
-                      : 'Szerepek kezelése'}
+                    {draft.type === 'cooperative' ? 'Végkimenetelek kezelése' : 'Szerepek kezelése'}
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {(draft.type === 'cooperative'
-                      ? draft.outcomes
-                      : draft.roles
-                    ).map((item) => (
+                    {(draft.type === 'cooperative' ? draft.outcomes : draft.roles).map((item) => (
                       <span
                         key={item}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200"
@@ -4754,9 +3646,8 @@ function GameDetailModal({
                 <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   A játszmák száma és a klubtagok helyezései automatikusan az{' '}
-                  <strong>Idővonal</strong> fülön rögzített partikból
-                  számolódnak. Új eredmény rögzítéséhez adj hozzá egy partit
-                  valamelyik alkalomhoz az Idővonalon!
+                  <strong>Idővonal</strong> fülön rögzített partikból számolódnak. Új eredmény
+                  rögzítéséhez adj hozzá egy partit valamelyik alkalomhoz az Idővonalon!
                 </span>
               </div>
 
@@ -4773,9 +3664,7 @@ function GameDetailModal({
                   </button>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-red-300 font-medium">
-                      Biztosan törlöd?
-                    </span>
+                    <span className="text-xs text-red-300 font-medium">Biztosan törlöd?</span>
                     <button
                       type="button"
                       onClick={onDelete}
@@ -4835,8 +3724,8 @@ function GameDetailModal({
                         {currentData.type === 'competitive'
                           ? 'Képlet: (1. hely×3 + 2. hely×2 + 3. hely×1 + 4. hely×0.1 + 5. hely×0.01) / játszmák'
                           : currentData.type === 'winloss'
-                          ? 'Képlet: (győzelmek × 3) / egyéni játszmák'
-                          : 'Képlet: (szerep-győzelmek × 3) / egyéni játszmák'}
+                            ? 'Képlet: (győzelmek × 3) / egyéni játszmák'
+                            : 'Képlet: (szerep-győzelmek × 3) / egyéni játszmák'}
                       </p>
                     </div>
                     <div className="text-right">
@@ -4880,11 +3769,11 @@ function GameDetailModal({
                             border: '1px solid #334155',
                             borderRadius: '12px',
                             fontSize: '12px',
-                            color: '#f8fafc',
+                            color: '#f8fafc'
                           }}
                           formatter={(value, _name, props) => [
                             `${value} pont (${props.payload.plays} játszma, ${props.payload.wins} győzelem)`,
-                            'Átlag',
+                            'Átlag'
                           ]}
                         />
                         <Bar dataKey="score" radius={[0, 8, 8, 0]} barSize={22}>
@@ -4917,10 +3806,7 @@ function GameDetailModal({
                       Átlagos kör
                     </span>
                     <p className="text-xl font-black text-white mt-0.5">
-                      {(
-                        (currentData.totalRounds || 0) / currentData.plays
-                      ).toFixed(1)}{' '}
-                      kör
+                      {((currentData.totalRounds || 0) / currentData.plays).toFixed(1)} kör
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-1">
@@ -4934,37 +3820,34 @@ function GameDetailModal({
                 </div>
               )}
 
-              {currentData.type === 'coop_missions' &&
-                currentData.plays > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-xl bg-lime-500/10 border border-lime-500/25">
-                      <span className="text-[11px] uppercase tracking-wider text-lime-300/80 font-semibold">
-                        Legmagasabb teljesített
-                      </span>
-                      <p className="text-xl font-black text-lime-200 mt-0.5">
-                        {currentData.maxMission > 0
-                          ? `${currentData.maxMission}. küldetés`
-                          : '–'}
-                      </p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
-                      <span className="text-[11px] uppercase tracking-wider text-emerald-300/80 font-semibold">
-                        Teljesített
-                      </span>
-                      <p className="text-xl font-black text-emerald-200 mt-0.5">
-                        {currentData.completedMissions || 0}
-                      </p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 col-span-2 sm:col-span-1">
-                      <span className="text-[11px] uppercase tracking-wider text-red-300/80 font-semibold">
-                        Elbukott
-                      </span>
-                      <p className="text-xl font-black text-red-200 mt-0.5">
-                        {currentData.failedMissions || 0}
-                      </p>
-                    </div>
+              {currentData.type === 'coop_missions' && currentData.plays > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl bg-lime-500/10 border border-lime-500/25">
+                    <span className="text-[11px] uppercase tracking-wider text-lime-300/80 font-semibold">
+                      Legmagasabb teljesített
+                    </span>
+                    <p className="text-xl font-black text-lime-200 mt-0.5">
+                      {currentData.maxMission > 0 ? `${currentData.maxMission}. küldetés` : '–'}
+                    </p>
                   </div>
-                )}
+                  <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                    <span className="text-[11px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                      Teljesített
+                    </span>
+                    <p className="text-xl font-black text-emerald-200 mt-0.5">
+                      {currentData.completedMissions || 0}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 col-span-2 sm:col-span-1">
+                    <span className="text-[11px] uppercase tracking-wider text-red-300/80 font-semibold">
+                      Elbukott
+                    </span>
+                    <p className="text-xl font-black text-red-200 mt-0.5">
+                      {currentData.failedMissions || 0}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Részletes statisztika táblázat (tiszta, sárga oszlopkiemelés nélkül) */}
               <div className="space-y-2.5">
@@ -4974,11 +3857,7 @@ function GameDetailModal({
                   </h3>
                   {currentData.type === 'role' && (
                     <span className="text-[11px] text-slate-400">
-                      Formátum:{' '}
-                      <strong className="text-slate-200">
-                        győzelem / játszma
-                      </strong>{' '}
-                      az adott szereppel
+                      Formátum: <strong className="text-slate-200">győzelem / játszma</strong> az adott szereppel
                     </span>
                   )}
                 </div>
@@ -4990,20 +3869,17 @@ function GameDetailModal({
                           {currentData.type === 'competitive'
                             ? 'Helyezés'
                             : currentData.type === 'winloss'
-                            ? 'Eredmény'
-                            : currentData.type === 'cooperative'
-                            ? 'Végkimenetel'
-                            : currentData.type === 'coop_rounds'
-                            ? 'Körök'
-                            : currentData.type === 'coop_missions'
-                            ? 'Küldetések'
-                            : 'Szerep'}
+                              ? 'Eredmény'
+                              : currentData.type === 'cooperative'
+                                ? 'Végkimenetel'
+                                : currentData.type === 'coop_rounds'
+                                  ? 'Körök'
+                                  : currentData.type === 'coop_missions'
+                                    ? 'Küldetések'
+                                    : 'Szerep'}
                         </th>
                         {CLUB_MEMBERS.map((m) => (
-                          <th
-                            key={m}
-                            className="px-3 py-3 text-center font-semibold text-slate-300"
-                          >
+                          <th key={m} className="px-3 py-3 text-center font-semibold text-slate-300">
                             {m}
                           </th>
                         ))}
@@ -5015,23 +3891,17 @@ function GameDetailModal({
                         Array.from({ length: placementCount }, (_, idx) => {
                           const key = `p${idx + 1}`;
                           return (
-                            <tr
-                              key={key}
-                              className="hover:bg-slate-800/30 transition-colors"
-                            >
+                            <tr key={key} className="hover:bg-slate-800/30 transition-colors">
                               <td className="px-4 py-2.5 font-medium text-slate-300">
                                 {idx + 1}. hely
                               </td>
                               {CLUB_MEMBERS.map((m) => {
-                                const val =
-                                  Number(currentData.stats?.[m]?.[key]) || 0;
+                                const val = Number(currentData.stats?.[m]?.[key]) || 0;
                                 return (
                                   <td
                                     key={m}
                                     className={`px-3 py-2.5 text-center ${
-                                      val > 0
-                                        ? 'text-slate-100 font-semibold'
-                                        : 'text-slate-600'
+                                      val > 0 ? 'text-slate-100 font-semibold' : 'text-slate-600'
                                     }`}
                                   >
                                     {val > 0 ? val : '–'}
@@ -5045,25 +3915,17 @@ function GameDetailModal({
                       {currentData.type === 'winloss' &&
                         [
                           { key: 'win', label: 'Győzelem' },
-                          { key: 'lose', label: 'Vereség' },
+                          { key: 'lose', label: 'Vereség' }
                         ].map((row) => (
-                          <tr
-                            key={row.key}
-                            className="hover:bg-slate-800/30 transition-colors"
-                          >
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              {row.label}
-                            </td>
+                          <tr key={row.key} className="hover:bg-slate-800/30 transition-colors">
+                            <td className="px-4 py-2.5 font-medium text-slate-300">{row.label}</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.[row.key]) || 0;
+                              const val = Number(currentData.stats?.[m]?.[row.key]) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-slate-100 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-slate-100 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? val : '–'}
@@ -5075,23 +3937,15 @@ function GameDetailModal({
 
                       {currentData.type === 'cooperative' &&
                         (currentData.outcomes || []).map((outcome) => (
-                          <tr
-                            key={outcome}
-                            className="hover:bg-slate-800/30 transition-colors"
-                          >
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              {outcome}
-                            </td>
+                          <tr key={outcome} className="hover:bg-slate-800/30 transition-colors">
+                            <td className="px-4 py-2.5 font-medium text-slate-300">{outcome}</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.[outcome]) || 0;
+                              const val = Number(currentData.stats?.[m]?.[outcome]) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-slate-100 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-slate-100 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? val : '–'}
@@ -5104,19 +3958,14 @@ function GameDetailModal({
                       {currentData.type === 'coop_rounds' && (
                         <>
                           <tr className="hover:bg-slate-800/30 transition-colors">
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              Legjobb kör
-                            </td>
+                            <td className="px-4 py-2.5 font-medium text-slate-300">Legjobb kör</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.bestRound) || 0;
+                              const val = Number(currentData.stats?.[m]?.bestRound) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-teal-300 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-teal-300 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? `${val}.` : '–'}
@@ -5125,22 +3974,15 @@ function GameDetailModal({
                             })}
                           </tr>
                           <tr className="hover:bg-slate-800/30 transition-colors">
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              Átlag kör
-                            </td>
+                            <td className="px-4 py-2.5 font-medium text-slate-300">Átlag kör</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const total =
-                                Number(currentData.stats?.[m]?.totalRounds) ||
-                                0;
-                              const plays =
-                                Number(currentData.playerPlays?.[m]) || 0;
+                              const total = Number(currentData.stats?.[m]?.totalRounds) || 0;
+                              const plays = Number(currentData.playerPlays?.[m]) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    plays > 0
-                                      ? 'text-slate-100 font-semibold'
-                                      : 'text-slate-600'
+                                    plays > 0 ? 'text-slate-100 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {plays > 0 ? (total / plays).toFixed(1) : '–'}
@@ -5149,20 +3991,14 @@ function GameDetailModal({
                             })}
                           </tr>
                           <tr className="hover:bg-slate-800/30 transition-colors">
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              Összes kör
-                            </td>
+                            <td className="px-4 py-2.5 font-medium text-slate-300">Összes kör</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.totalRounds) ||
-                                0;
+                              const val = Number(currentData.stats?.[m]?.totalRounds) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-slate-100 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-slate-100 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? val : '–'}
@@ -5176,19 +4012,14 @@ function GameDetailModal({
                       {currentData.type === 'coop_missions' && (
                         <>
                           <tr className="hover:bg-slate-800/30 transition-colors">
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              Teljesített
-                            </td>
+                            <td className="px-4 py-2.5 font-medium text-slate-300">Teljesített</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.completed) || 0;
+                              const val = Number(currentData.stats?.[m]?.completed) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-emerald-400 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-emerald-400 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? val : '–'}
@@ -5197,19 +4028,14 @@ function GameDetailModal({
                             })}
                           </tr>
                           <tr className="hover:bg-slate-800/30 transition-colors">
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              Elbukott
-                            </td>
+                            <td className="px-4 py-2.5 font-medium text-slate-300">Elbukott</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.failed) || 0;
+                              const val = Number(currentData.stats?.[m]?.failed) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-red-400 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-red-400 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? val : '–'}
@@ -5222,15 +4048,12 @@ function GameDetailModal({
                               Legmagasabb teljesített
                             </td>
                             {CLUB_MEMBERS.map((m) => {
-                              const val =
-                                Number(currentData.stats?.[m]?.maxMission) || 0;
+                              const val = Number(currentData.stats?.[m]?.maxMission) || 0;
                               return (
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    val > 0
-                                      ? 'text-lime-300 font-semibold'
-                                      : 'text-slate-600'
+                                    val > 0 ? 'text-lime-300 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {val > 0 ? `${val}.` : '–'}
@@ -5243,16 +4066,10 @@ function GameDetailModal({
 
                       {currentData.type === 'role' &&
                         (currentData.roles || []).map((role) => (
-                          <tr
-                            key={role}
-                            className="hover:bg-slate-800/30 transition-colors"
-                          >
-                            <td className="px-4 py-2.5 font-medium text-slate-300">
-                              {role}
-                            </td>
+                          <tr key={role} className="hover:bg-slate-800/30 transition-colors">
+                            <td className="px-4 py-2.5 font-medium text-slate-300">{role}</td>
                             {CLUB_MEMBERS.map((m) => {
-                              const wins =
-                                Number(currentData.stats?.[m]?.[role]) || 0;
+                              const wins = Number(currentData.stats?.[m]?.[role]) || 0;
                               const plays = Math.max(
                                 wins,
                                 Number(currentData.rolePlays?.[m]?.[role]) || 0
@@ -5261,26 +4078,15 @@ function GameDetailModal({
                                 <td
                                   key={m}
                                   className={`px-3 py-2.5 text-center ${
-                                    plays > 0
-                                      ? 'text-slate-100 font-semibold'
-                                      : 'text-slate-600'
+                                    plays > 0 ? 'text-slate-100 font-semibold' : 'text-slate-600'
                                   }`}
                                 >
                                   {plays > 0 ? (
                                     <span>
-                                      <span
-                                        className={
-                                          wins > 0
-                                            ? 'text-emerald-400'
-                                            : 'text-slate-400'
-                                        }
-                                      >
+                                      <span className={wins > 0 ? 'text-emerald-400' : 'text-slate-400'}>
                                         {wins}
                                       </span>
-                                      <span className="text-slate-500">
-                                        {' '}
-                                        / {plays}
-                                      </span>
+                                      <span className="text-slate-500"> / {plays}</span>
                                     </span>
                                   ) : (
                                     '–'
@@ -5314,9 +4120,7 @@ function GameDetailModal({
                       )}
                       {!isCooperativeType(currentData.type) && (
                         <tr className="border-t border-slate-800/60">
-                          <td className="px-4 py-2.5 font-bold text-slate-200 uppercase">
-                            Pont
-                          </td>
+                          <td className="px-4 py-2.5 font-bold text-slate-200 uppercase">Pont</td>
                           {CLUB_MEMBERS.map((m) => {
                             const r = ranking.find((item) => item.name === m);
                             return (
@@ -5337,8 +4141,7 @@ function GameDetailModal({
                         {CLUB_MEMBERS.map((m) => {
                           const pCount = isCooperativeType(currentData.type)
                             ? Number(currentData.playerPlays?.[m]) || 0
-                            : ranking.find((item) => item.name === m)?.plays ||
-                              0;
+                            : ranking.find((item) => item.name === m)?.plays || 0;
                           return (
                             <td
                               key={m}
@@ -5363,143 +4166,122 @@ function GameDetailModal({
                   </h3>
                   <div className="space-y-2">
                     {gameMatches.map(({ session, match }) => {
-                      const mismatch = getMatchMismatchError(
-                        match,
-                        currentData
-                      );
+                      const mismatch = getMatchMismatchError(match, currentData);
                       return (
-                        <div
-                          key={match.id}
-                          className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs ${
-                            mismatch
-                              ? 'bg-red-950/30 border-red-500/45'
-                              : 'bg-slate-950/70 border-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
+                      <div
+                        key={match.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs ${
+                          mismatch
+                            ? 'bg-red-950/30 border-red-500/45'
+                            : 'bg-slate-950/70 border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-md font-bold ${
+                              session.isBonus
+                                ? 'bg-fuchsia-500/15 text-fuchsia-300'
+                                : 'bg-amber-500/15 text-amber-300'
+                            }`}
+                          >
+                            {formatSessionLabel(session)}
+                          </span>
+                          <span className="text-slate-400">{formatDateHu(session.date)}</span>
+                          {session.location && (
+                            <span className="text-slate-500">• {session.location}</span>
+                          )}
+                        </div>
+                        <div className="text-slate-200 font-medium">
+                          {mismatch ? (
+                            <span className="inline-flex items-center gap-1 text-red-300 font-semibold">
+                              <AlertCircle className="w-3.5 h-3.5 text-red-400" />
+                              Hibás adat – az Idővonalon szerkeszthető
+                            </span>
+                          ) : (
+                          <>
+                          {currentData.type === 'competitive' && (
+                            <span>
+                              {Object.entries(match.placements || {})
+                                .sort((a, b) => a[1] - b[1])
+                                .map(([m, p]) => {
+                                  const cols = Array.isArray(match.scoreColumns)
+                                    ? match.scoreColumns
+                                    : [];
+                                  const sc = match.scores?.[m];
+                                  const scoreText =
+                                    cols.length > 0 && sc
+                                      ? cols
+                                          .map((c, idx) =>
+                                            sc[`c${idx}`] !== undefined && sc[`c${idx}`] !== ''
+                                              ? `${sc[`c${idx}`]} ${c}`
+                                              : null
+                                          )
+                                          .filter(Boolean)
+                                          .join(', ')
+                                      : '';
+                                  return scoreText ? `${p}. ${m} (${scoreText})` : `${p}. ${m}`;
+                                })
+                                .join(' · ')}
+                            </span>
+                          )}
+                          {currentData.type === 'winloss' && (
+                            <span className="text-sky-300 font-semibold">
+                              Győztes:{' '}
+                              {Object.entries(match.results || {})
+                                .filter(([, res]) => res === 'win')
+                                .map(([m]) => m)
+                                .join(', ') || '—'}
+                            </span>
+                          )}
+                          {currentData.type === 'cooperative' && (
+                            <span className="text-emerald-300 font-semibold">
+                              Eredmény: {match.outcome || '—'}
+                            </span>
+                          )}
+                          {currentData.type === 'coop_rounds' && (
+                            <span className="text-teal-300 font-semibold">
+                              Elért kör: {match.roundsReached || 0}. kör
+                            </span>
+                          )}
+                          {currentData.type === 'coop_missions' && (
                             <span
-                              className={`px-2 py-0.5 rounded-md font-bold ${
-                                session.isBonus
-                                  ? 'bg-fuchsia-500/15 text-fuchsia-300'
-                                  : 'bg-amber-500/15 text-amber-300'
+                              className={`font-semibold ${
+                                match.missionCompleted !== false
+                                  ? 'text-emerald-300'
+                                  : 'text-red-300'
                               }`}
                             >
-                              {formatSessionLabel(session)}
+                              {match.missionNumber || 1}. küldetés —{' '}
+                              {match.missionCompleted !== false ? 'Teljesített' : 'Elbukott'}
                             </span>
-                            <span className="text-slate-400">
-                              {formatDateHu(session.date)}
-                            </span>
-                            {session.location && (
-                              <span className="text-slate-500">
-                                • {session.location}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-slate-200 font-medium">
-                            {mismatch ? (
-                              <span className="inline-flex items-center gap-1 text-red-300 font-semibold">
-                                <AlertCircle className="w-3.5 h-3.5 text-red-400" />
-                                Hibás adat – az Idővonalon szerkeszthető
-                              </span>
-                            ) : (
-                              <>
-                                {currentData.type === 'competitive' && (
-                                  <span>
-                                    {Object.entries(match.placements || {})
-                                      .sort((a, b) => a[1] - b[1])
-                                      .map(([m, p]) => {
-                                        const cols = Array.isArray(
-                                          match.scoreColumns
-                                        )
-                                          ? match.scoreColumns
-                                          : [];
-                                        const sc = match.scores?.[m];
-                                        const scoreText =
-                                          cols.length > 0 && sc
-                                            ? cols
-                                                .map((c, idx) =>
-                                                  sc[`c${idx}`] !== undefined &&
-                                                  sc[`c${idx}`] !== ''
-                                                    ? `${sc[`c${idx}`]} ${c}`
-                                                    : null
-                                                )
-                                                .filter(Boolean)
-                                                .join(', ')
-                                            : '';
-                                        return scoreText
-                                          ? `${p}. ${m} (${scoreText})`
-                                          : `${p}. ${m}`;
-                                      })
-                                      .join(' · ')}
-                                  </span>
-                                )}
-                                {currentData.type === 'winloss' && (
-                                  <span className="text-sky-300 font-semibold">
-                                    Győztes:{' '}
-                                    {Object.entries(match.results || {})
-                                      .filter(([, res]) => res === 'win')
-                                      .map(([m]) => m)
-                                      .join(', ') || '—'}
-                                  </span>
-                                )}
-                                {currentData.type === 'cooperative' && (
-                                  <span className="text-emerald-300 font-semibold">
-                                    Eredmény: {match.outcome || '—'}
-                                  </span>
-                                )}
-                                {currentData.type === 'coop_rounds' && (
-                                  <span className="text-teal-300 font-semibold">
-                                    Elért kör: {match.roundsReached || 0}. kör
-                                  </span>
-                                )}
-                                {currentData.type === 'coop_missions' && (
-                                  <span
-                                    className={`font-semibold ${
-                                      match.missionCompleted !== false
-                                        ? 'text-emerald-300'
-                                        : 'text-red-300'
-                                    }`}
-                                  >
-                                    {match.missionNumber || 1}. küldetés —{' '}
-                                    {match.missionCompleted !== false
-                                      ? 'Teljesített'
-                                      : 'Elbukott'}
-                                  </span>
-                                )}
-                                {currentData.type === 'role' && (
-                                  <div className="flex flex-wrap gap-1.5 justify-end">
-                                    {match.roleEntries
-                                      ? Object.entries(match.roleEntries).map(
-                                          ([m, entry]) => (
-                                            <span
-                                              key={m}
-                                              className={`px-2 py-0.5 rounded-md ${
-                                                entry.won
-                                                  ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
-                                                  : 'bg-slate-900 text-slate-400'
-                                              }`}
-                                            >
-                                              {m} ({entry.role}
-                                              {entry.won ? ' ✓' : ''})
-                                            </span>
-                                          )
-                                        )
-                                      : Object.entries(match.winners || {}).map(
-                                          ([m, r]) => (
-                                            <span
-                                              key={m}
-                                              className="text-violet-300 font-semibold"
-                                            >
-                                              {m} ({r})
-                                            </span>
-                                          )
-                                        )}
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
+                          )}
+                          {currentData.type === 'role' && (
+                            <div className="flex flex-wrap gap-1.5 justify-end">
+                              {match.roleEntries
+                                ? Object.entries(match.roleEntries).map(([m, entry]) => (
+                                    <span
+                                      key={m}
+                                      className={`px-2 py-0.5 rounded-md ${
+                                        entry.won
+                                          ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
+                                          : 'bg-slate-900 text-slate-400'
+                                      }`}
+                                    >
+                                      {m} ({entry.role}
+                                      {entry.won ? ' ✓' : ''})
+                                    </span>
+                                  ))
+                                : Object.entries(match.winners || {}).map(([m, r]) => (
+                                    <span key={m} className="text-violet-300 font-semibold">
+                                      {m} ({r})
+                                    </span>
+                                  ))}
+                            </div>
+                          )}
+                          </>
+                          )}
                         </div>
+                      </div>
                       );
                     })}
                   </div>
@@ -5520,11 +4302,7 @@ function OwnerPicker({ selectedOwners = [], availableOwners = [], onChange }) {
   const [customInput, setCustomInput] = useState('');
 
   const allOptions = useMemo(() => {
-    const set = new Set([
-      ...DEFAULT_OWNER_NAMES,
-      ...availableOwners,
-      ...selectedOwners,
-    ]);
+    const set = new Set([...DEFAULT_OWNER_NAMES, ...availableOwners, ...selectedOwners]);
     const extra = Array.from(set)
       .filter((n) => !DEFAULT_OWNER_NAMES.includes(n))
       .sort((a, b) => a.localeCompare(b, 'hu', { sensitivity: 'base' }));
@@ -5628,12 +4406,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
   const [coverUrl, setCoverUrl] = useState('');
   const [scoreColumns, setScoreColumns] = useState([]);
   const [outcomes, setOutcomes] = useState(['Győzelem', 'Vereség']);
-  const [roles, setRoles] = useState([
-    'Sheriff',
-    'Deputy',
-    'Bandita',
-    'Renegát',
-  ]);
+  const [roles, setRoles] = useState(['Sheriff', 'Deputy', 'Bandita', 'Renegát']);
   const [newItemText, setNewItemText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -5651,11 +4424,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
   const handleAddItem = () => {
     const val = newItemText.trim();
     if (!val) return;
-    if (
-      type === 'competitive' &&
-      scoreColumns.length < 3 &&
-      !scoreColumns.includes(val)
-    ) {
+    if (type === 'competitive' && scoreColumns.length < 3 && !scoreColumns.includes(val)) {
       setScoreColumns([...scoreColumns, val]);
     } else if (type === 'cooperative' && !outcomes.includes(val)) {
       setOutcomes([...outcomes, val]);
@@ -5681,7 +4450,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
       maxPlayers: Math.max(Number(minPlayers) || 2, Number(maxPlayers) || 6),
       plays: 0,
       coverTheme: 'default',
-      coverUrl: coverUrl.trim(),
+      coverUrl: coverUrl.trim()
     };
 
     let fullGame;
@@ -5689,24 +4458,23 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
       fullGame = {
         ...base,
         scoreColumns,
-        stats: createEmptyCompetitiveStats(base.maxPlayers),
+        stats: createEmptyCompetitiveStats(base.maxPlayers)
       };
     } else if (type === 'winloss') {
       const { stats, playerPlays } = createEmptyWinLossStats();
       fullGame = {
         ...base,
         stats,
-        playerPlays,
+        playerPlays
       };
     } else if (type === 'cooperative') {
-      const cleanOutcomes =
-        outcomes.length > 0 ? outcomes : ['Győzelem', 'Vereség'];
+      const cleanOutcomes = outcomes.length > 0 ? outcomes : ['Győzelem', 'Vereség'];
       const { stats, playerPlays } = createEmptyCoopStats(cleanOutcomes);
       fullGame = {
         ...base,
         outcomes: cleanOutcomes,
         stats,
-        playerPlays,
+        playerPlays
       };
     } else if (type === 'coop_rounds') {
       const { stats, playerPlays } = createEmptyCoopRoundsStats();
@@ -5715,7 +4483,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
         bestRound: 0,
         totalRounds: 0,
         stats,
-        playerPlays,
+        playerPlays
       };
     } else if (type === 'coop_missions') {
       const { stats, playerPlays } = createEmptyCoopMissionsStats();
@@ -5725,18 +4493,17 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
         failedMissions: 0,
         maxMission: 0,
         stats,
-        playerPlays,
+        playerPlays
       };
     } else {
       const cleanRoles = roles.length > 0 ? roles : ['Sheriff', 'Bandita'];
-      const { stats, rolePlays, playerPlays } =
-        createEmptyRoleStats(cleanRoles);
+      const { stats, rolePlays, playerPlays } = createEmptyRoleStats(cleanRoles);
       fullGame = {
         ...base,
         roles: cleanRoles,
         stats,
         rolePlays,
-        playerPlays,
+        playerPlays
       };
     }
 
@@ -5816,12 +4583,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
                 max="20"
                 value={maxPlayers}
                 onChange={(e) =>
-                  setMaxPlayers(
-                    Math.max(
-                      minPlayers,
-                      Math.min(20, Number(e.target.value) || 2)
-                    )
-                  )
+                  setMaxPlayers(Math.max(minPlayers, Math.min(20, Number(e.target.value) || 2)))
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
               />
@@ -5843,7 +4605,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
                   active: isCompetitiveType(type),
                   onClick: () => {
                     if (!isCompetitiveType(type)) setType('competitive');
-                  },
+                  }
                 },
                 {
                   id: 'cooperative_group',
@@ -5852,15 +4614,15 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
                   active: isCooperativeType(type),
                   onClick: () => {
                     if (!isCooperativeType(type)) setType('cooperative');
-                  },
+                  }
                 },
                 {
                   id: 'role_group',
                   label: 'Szerepalapú',
                   icon: Shield,
                   active: type === 'role',
-                  onClick: () => setType('role'),
-                },
+                  onClick: () => setType('role')
+                }
               ].map((opt) => {
                 const Icon = opt.icon;
                 return (
@@ -5962,9 +4724,8 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
                 </p>
                 {maxPlayers > 6 && (
                   <p className="text-slate-400">
-                    (A 6 klubtag miatt legfeljebb 6 helyezést listázunk, de a
-                    kártyán a {minPlayers}–{maxPlayers} fős játékosszám jelenik
-                    meg.)
+                    (A 6 klubtag miatt legfeljebb 6 helyezést listázunk, de a kártyán a{' '}
+                    {minPlayers}–{maxPlayers} fős játékosszám jelenik meg.)
                   </p>
                 )}
               </div>
@@ -5974,9 +4735,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
                   <label className="block text-xs font-semibold text-slate-300 uppercase">
                     Alapértelmezett táblázat sorok (opcionális, max. 3)
                   </label>
-                  <span className="text-[11px] text-slate-500">
-                    {scoreColumns.length} / 3
-                  </span>
+                  <span className="text-[11px] text-slate-500">{scoreColumns.length} / 3</span>
                 </div>
                 {scoreColumns.length > 0 && (
                   <div className="flex flex-wrap gap-2">
@@ -5988,11 +4747,7 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
                         {col}
                         <button
                           type="button"
-                          onClick={() =>
-                            setScoreColumns(
-                              scoreColumns.filter((c) => c !== col)
-                            )
-                          }
+                          onClick={() => setScoreColumns(scoreColumns.filter((c) => c !== col))}
                           className="text-amber-300/70 hover:text-red-400 cursor-pointer"
                         >
                           <X className="w-3 h-3" />
@@ -6031,35 +4786,26 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
 
           {type === 'winloss' && (
             <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300">
-              A statisztikában mindenkinél a{' '}
-              <strong className="text-white">Győzelem</strong> és{' '}
-              <strong className="text-white">Vereség</strong> darabszáma
-              szerepel, a pontszám pedig{' '}
-              <strong className="text-sky-300">
-                (győzelmek × 3) / játszmák
-              </strong>
-              .
+              A statisztikában mindenkinél a <strong className="text-white">Győzelem</strong> és{' '}
+              <strong className="text-white">Vereség</strong> darabszáma szerepel, a pontszám pedig{' '}
+              <strong className="text-sky-300">(győzelmek × 3) / játszmák</strong>.
             </div>
           )}
 
           {type === 'coop_rounds' && (
             <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300">
               Parti rögzítésekor megadható, hogy{' '}
-              <strong className="text-teal-300">
-                hányadik körig / milyen messze jutottatok
-              </strong>{' '}
-              (pl. TOP 10, Csak egy). A statisztika számolja a rekordot, az
-              átlagot és az összes kört.
+              <strong className="text-teal-300">hányadik körig / milyen messze jutottatok</strong>{' '}
+              (pl. TOP 10, Csak egy). A statisztika számolja a rekordot, az átlagot és az összes kört.
             </div>
           )}
 
           {type === 'coop_missions' && (
             <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300">
               Parti rögzítésekor megadható a{' '}
-              <strong className="text-lime-300">küldetés sorszáma</strong>, és
-              hogy <strong className="text-emerald-300">teljesítettétek</strong>{' '}
-              vagy <strong className="text-red-300">elbuktátok</strong> (pl. The
-              Crew, Gépregény, Időhurok).
+              <strong className="text-lime-300">küldetés sorszáma</strong>, és hogy{' '}
+              <strong className="text-emerald-300">teljesítettétek</strong> vagy{' '}
+              <strong className="text-red-300">elbuktátok</strong> (pl. The Crew, Gépregény, Időhurok).
             </div>
           )}
 
@@ -6186,7 +4932,7 @@ function TimelineView({
   onAddMatch,
   onEditMatch,
   onDeleteMatch,
-  onOpenGame,
+  onOpenGame
 }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
@@ -6197,10 +4943,7 @@ function TimelineView({
   }, [games]);
 
   const timelineStats = useMemo(() => {
-    const totalMatches = sessions.reduce(
-      (sum, s) => sum + (s.matches?.length || 0),
-      0
-    );
+    const totalMatches = sessions.reduce((sum, s) => sum + (s.matches?.length || 0), 0);
     const uniqueGameIds = new Set();
     const attendance = {};
     CLUB_MEMBERS.forEach((m) => (attendance[m] = 0));
@@ -6230,7 +4973,7 @@ function TimelineView({
       topMember: topMember && topMember[1] > 0 ? topMember : null,
       regularCount,
       bonusCount,
-      mismatchCount,
+      mismatchCount
     };
   }, [sessions, gameMap]);
 
@@ -6244,9 +4987,8 @@ function TimelineView({
             <strong className="text-red-300">
               {timelineStats.mismatchCount} hibás parti szerkesztésre szorul!
             </strong>{' '}
-            Egy vagy több játék típusa megváltozott a Polcon a rögzítés óta.
-            Kattints a pirossal jelölt partiknál a{' '}
-            <strong className="text-white">Javítás</strong> gombra, hogy újra
+            Egy vagy több játék típusa megváltozott a Polcon a rögzítés óta. Kattints a pirossal
+            jelölt partiknál a <strong className="text-white">Javítás</strong> gombra, hogy újra
             helyesen beleszámítsanak a statisztikákba.
           </p>
         </div>
@@ -6257,21 +4999,15 @@ function TimelineView({
         <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
         <p>
           Az <strong className="text-white">Idővonal</strong> jelenleg{' '}
-          <strong className="text-amber-300">
-            {allSessionsCount} alkalmat
-          </strong>
+          <strong className="text-amber-300">{allSessionsCount} alkalmat</strong>
           {bonusSessionsCount > 0 && (
             <>
               {' '}
-              és{' '}
-              <strong className="text-fuchsia-300">
-                {bonusSessionsCount} bónusz alkalmat
-              </strong>
+              és <strong className="text-fuchsia-300">{bonusSessionsCount} bónusz alkalmat</strong>
             </>
           )}{' '}
-          tartalmaz. Minden itt rögzített, módosított vagy törölt parti azonnal
-          frissíti a <strong className="text-white">Polc</strong> statisztikáit
-          és ranglistáit.
+          tartalmaz. Minden itt rögzített, módosított vagy törölt parti azonnal frissíti a{' '}
+          <strong className="text-white">Polc</strong> statisztikáit és ranglistáit.
         </p>
       </div>
 
@@ -6282,9 +5018,7 @@ function TimelineView({
             Alkalmak száma
           </p>
           <div className="flex items-baseline gap-2 mt-1">
-            <p className="text-2xl font-black text-white">
-              {timelineStats.regularCount}
-            </p>
+            <p className="text-2xl font-black text-white">{timelineStats.regularCount}</p>
             {timelineStats.bonusCount > 0 && (
               <span className="text-xs font-bold text-fuchsia-300">
                 +{timelineStats.bonusCount} bónusz
@@ -6296,17 +5030,13 @@ function TimelineView({
           <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             Lejátszott partik
           </p>
-          <p className="text-2xl font-black text-amber-400 mt-1">
-            {timelineStats.totalMatches}
-          </p>
+          <p className="text-2xl font-black text-amber-400 mt-1">{timelineStats.totalMatches}</p>
         </div>
         <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90">
           <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             Kipróbált játékok
           </p>
-          <p className="text-2xl font-black text-emerald-400 mt-1">
-            {timelineStats.uniqueGames}
-          </p>
+          <p className="text-2xl font-black text-emerald-400 mt-1">{timelineStats.uniqueGames}</p>
         </div>
         <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90">
           <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
@@ -6365,9 +5095,7 @@ function TimelineView({
       {sessions.length === 0 ? (
         <div className="text-center py-20 bg-slate-900/40 border border-slate-800/60 rounded-2xl">
           <Calendar className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-lg font-semibold text-slate-300">
-            Nincs megjeleníthető alkalom
-          </h3>
+          <h3 className="text-lg font-semibold text-slate-300">Nincs megjeleníthető alkalom</h3>
           <p className="text-sm text-slate-500 mt-1">
             Módosítsd a keresést, vagy rögzíts egy új társasjátékos alkalmat!
           </p>
@@ -6397,9 +5125,7 @@ function TimelineView({
 
               <div
                 className={`bg-slate-900/80 border rounded-2xl overflow-hidden shadow-lg ${
-                  session.isBonus
-                    ? 'border-fuchsia-500/35'
-                    : 'border-slate-800/90'
+                  session.isBonus ? 'border-fuchsia-500/35' : 'border-slate-800/90'
                 }`}
               >
                 {/* Alkalom fejléc */}
@@ -6428,16 +5154,12 @@ function TimelineView({
                     </div>
 
                     {session.notes && (
-                      <p className="text-xs text-slate-400 mt-1.5">
-                        {session.notes}
-                      </p>
+                      <p className="text-xs text-slate-400 mt-1.5">{session.notes}</p>
                     )}
 
                     {/* Résztvevők */}
                     <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                      <span className="text-[11px] text-slate-500 mr-1">
-                        Jelen volt:
-                      </span>
+                      <span className="text-[11px] text-slate-500 mr-1">Jelen volt:</span>
                       {(session.attendees || []).map((member) => (
                         <span
                           key={member}
@@ -6510,17 +5232,12 @@ function TimelineView({
                     session.matches.map((match, idx) => {
                       const gameObj = gameMap.get(match.gameId);
                       const mismatch = getMatchMismatchError(match, gameObj);
-                      const typeInfo =
-                        TYPE_META[gameObj?.type || 'competitive'];
+                      const typeInfo = TYPE_META[gameObj?.type || 'competitive'];
                       const TypeIcon = typeInfo.icon;
 
                       const sortedPlacements =
-                        !mismatch &&
-                        (gameObj?.type === 'competitive' ||
-                          (!gameObj && match.placements))
-                          ? Object.entries(match.placements || {}).sort(
-                              (a, b) => a[1] - b[1]
-                            )
+                        !mismatch && (gameObj?.type === 'competitive' || (!gameObj && match.placements))
+                          ? Object.entries(match.placements || {}).sort((a, b) => a[1] - b[1])
                           : [];
 
                       return (
@@ -6539,9 +5256,7 @@ function TimelineView({
                               </span>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  gameObj && onOpenGame(gameObj.id)
-                                }
+                                onClick={() => gameObj && onOpenGame(gameObj.id)}
                                 className="text-sm font-bold text-white hover:text-amber-300 transition-colors text-left cursor-pointer"
                               >
                                 {gameObj?.name || match.gameName}
@@ -6566,243 +5281,202 @@ function TimelineView({
                               </p>
                             ) : (
                               <>
-                                {/* Eredmény megjelenítése típus szerint */}
-                                {sortedPlacements.length > 0 &&
-                                  (Array.isArray(match.scoreColumns) &&
-                                  match.scoreColumns.length > 0 ? (
-                                    <div className="mt-2 overflow-x-auto rounded-xl border border-slate-800/90 bg-slate-950/75 w-full">
-                                      <table className="w-full text-xs text-left">
-                                        <thead className="bg-slate-900/90 border-b border-slate-800">
-                                          <tr>
-                                            <th className="px-3 py-1.5 font-semibold text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap w-28">
-                                              Mező
-                                            </th>
-                                            {sortedPlacements.map(
-                                              ([member, place]) => {
-                                                const isWinner =
-                                                  Number(place) === 1;
-                                                return (
-                                                  <th
-                                                    key={member}
-                                                    className={`px-3 py-1.5 text-center font-bold whitespace-nowrap ${
-                                                      isWinner
-                                                        ? 'bg-amber-500/10 text-amber-300'
-                                                        : 'text-slate-200'
-                                                    }`}
-                                                  >
-                                                    <span className="inline-flex items-center justify-center gap-1">
-                                                      {isWinner && (
-                                                        <Crown className="w-3 h-3 text-amber-400 shrink-0" />
-                                                      )}
-                                                      <span>
-                                                        {place}. {member}
-                                                      </span>
-                                                    </span>
-                                                  </th>
-                                                );
-                                              }
-                                            )}
-                                          </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-800/60">
-                                          {match.scoreColumns.map(
-                                            (rowName, rIdx) => (
-                                              <tr
-                                                key={rIdx}
-                                                className="hover:bg-slate-900/40"
-                                              >
-                                                <td className="px-3 py-1.5 font-semibold text-amber-300/90 whitespace-nowrap bg-slate-900/40">
-                                                  {rowName}
-                                                </td>
-                                                {sortedPlacements.map(
-                                                  ([member, place]) => {
-                                                    const isWinner =
-                                                      Number(place) === 1;
-                                                    const val =
-                                                      match.scores?.[member]?.[
-                                                        `c${rIdx}`
-                                                      ];
-                                                    const hasVal =
-                                                      val !== undefined &&
-                                                      val !== null &&
-                                                      String(val).trim() !== '';
-                                                    return (
-                                                      <td
-                                                        key={member}
-                                                        className={`px-3 py-1.5 text-center whitespace-nowrap ${
-                                                          isWinner
-                                                            ? 'bg-amber-500/5'
-                                                            : ''
-                                                        } ${
-                                                          hasVal
-                                                            ? isWinner
-                                                              ? 'text-amber-200 font-semibold'
-                                                              : 'text-slate-100 font-medium'
-                                                            : 'text-slate-600'
-                                                        }`}
-                                                      >
-                                                        {hasVal ? val : '–'}
-                                                      </td>
-                                                    );
-                                                  }
+                            {/* Eredmény megjelenítése típus szerint */}
+                            {sortedPlacements.length > 0 &&
+                              (Array.isArray(match.scoreColumns) &&
+                              match.scoreColumns.length > 0 ? (
+                                <div className="mt-2 overflow-x-auto rounded-xl border border-slate-800/90 bg-slate-950/75 w-full">
+                                  <table className="w-full text-xs text-left">
+                                    <thead className="bg-slate-900/90 border-b border-slate-800">
+                                      <tr>
+                                        <th className="px-3 py-1.5 font-semibold text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap w-28">
+                                          Mező
+                                        </th>
+                                        {sortedPlacements.map(([member, place]) => {
+                                          const isWinner = Number(place) === 1;
+                                          return (
+                                            <th
+                                              key={member}
+                                              className={`px-3 py-1.5 text-center font-bold whitespace-nowrap ${
+                                                isWinner
+                                                  ? 'bg-amber-500/10 text-amber-300'
+                                                  : 'text-slate-200'
+                                              }`}
+                                            >
+                                              <span className="inline-flex items-center justify-center gap-1">
+                                                {isWinner && (
+                                                  <Crown className="w-3 h-3 text-amber-400 shrink-0" />
                                                 )}
-                                              </tr>
-                                            )
-                                          )}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  ) : (
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      {sortedPlacements.map(
-                                        ([member, place]) => (
-                                          <span
-                                            key={member}
-                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${
-                                              Number(place) === 1
-                                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                                : 'bg-slate-950/80 text-slate-300 border border-slate-800'
-                                            }`}
-                                          >
-                                            {Number(place) === 1 && (
-                                              <Crown className="w-3 h-3 text-amber-400" />
-                                            )}
-                                            <span>
-                                              {place}. {member}
-                                            </span>
-                                          </span>
-                                        )
-                                      )}
-                                    </div>
-                                  ))}
-
-                                {gameObj?.type === 'winloss' && (
-                                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                    {match.results ? (
-                                      Object.entries(match.results)
-                                        .sort(
-                                          (a, b) =>
-                                            (a[1] === 'win' ? -1 : 1) -
-                                            (b[1] === 'win' ? -1 : 1)
-                                        )
-                                        .map(([member, res]) => (
-                                          <span
-                                            key={member}
-                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
-                                              res === 'win'
-                                                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
-                                                : 'bg-slate-950/80 text-slate-400 border border-slate-800'
-                                            }`}
-                                          >
-                                            {res === 'win' && (
-                                              <Trophy className="w-3 h-3 text-sky-400" />
-                                            )}
-                                            <span>{member}</span>
-                                          </span>
-                                        ))
-                                    ) : (
-                                      <span className="text-slate-500">
-                                        Nincs rögzített eredmény
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-
-                                {gameObj?.type === 'cooperative' && (
-                                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
-                                      <Handshake className="w-3 h-3" />
-                                      {match.outcome || 'Nincs megadva'}
-                                    </span>
-                                    <span className="text-slate-400">
-                                      Résztvevők:{' '}
-                                      {(match.players || []).join(', ')}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {gameObj?.type === 'coop_rounds' && (
-                                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-teal-500/15 text-teal-300 border border-teal-500/30 font-semibold">
-                                      <Handshake className="w-3 h-3" />
-                                      {match.roundsReached || 0}. körig
-                                      jutottunk
-                                    </span>
-                                    <span className="text-slate-400">
-                                      Résztvevők:{' '}
-                                      {(match.players || []).join(', ')}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {gameObj?.type === 'coop_missions' && (
-                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                                <span>
+                                                  {place}. {member}
+                                                </span>
+                                              </span>
+                                            </th>
+                                          );
+                                        })}
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-800/60">
+                                      {match.scoreColumns.map((rowName, rIdx) => (
+                                        <tr key={rIdx} className="hover:bg-slate-900/40">
+                                          <td className="px-3 py-1.5 font-semibold text-amber-300/90 whitespace-nowrap bg-slate-900/40">
+                                            {rowName}
+                                          </td>
+                                          {sortedPlacements.map(([member, place]) => {
+                                            const isWinner = Number(place) === 1;
+                                            const val = match.scores?.[member]?.[`c${rIdx}`];
+                                            const hasVal =
+                                              val !== undefined &&
+                                              val !== null &&
+                                              String(val).trim() !== '';
+                                            return (
+                                              <td
+                                                key={member}
+                                                className={`px-3 py-1.5 text-center whitespace-nowrap ${
+                                                  isWinner ? 'bg-amber-500/5' : ''
+                                                } ${
+                                                  hasVal
+                                                    ? isWinner
+                                                      ? 'text-amber-200 font-semibold'
+                                                      : 'text-slate-100 font-medium'
+                                                    : 'text-slate-600'
+                                                }`}
+                                              >
+                                                {hasVal ? val : '–'}
+                                              </td>
+                                            );
+                                          })}
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              ) : (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {sortedPlacements.map(([member, place]) => (
                                     <span
-                                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-semibold ${
-                                        match.missionCompleted !== false
-                                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                          : 'bg-red-500/15 text-red-300 border-red-500/30'
+                                      key={member}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${
+                                        Number(place) === 1
+                                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                          : 'bg-slate-950/80 text-slate-300 border border-slate-800'
                                       }`}
                                     >
-                                      <Handshake className="w-3 h-3" />
-                                      {match.missionNumber || 1}. küldetés —{' '}
-                                      {match.missionCompleted !== false
-                                        ? 'Teljesített'
-                                        : 'Elbukott'}
-                                    </span>
-                                    <span className="text-slate-400">
-                                      Résztvevők:{' '}
-                                      {(match.players || []).join(', ')}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {gameObj?.type === 'role' && (
-                                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                    {match.roleEntries ? (
-                                      Object.entries(match.roleEntries)
-                                        .sort(
-                                          (a, b) =>
-                                            (b[1].won ? 1 : 0) -
-                                            (a[1].won ? 1 : 0)
-                                        )
-                                        .map(([member, entry]) => (
-                                          <span
-                                            key={member}
-                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
-                                              entry.won
-                                                ? 'bg-violet-500/20 text-violet-200 border border-violet-500/40'
-                                                : 'bg-slate-950/80 text-slate-400 border border-slate-800'
-                                            }`}
-                                          >
-                                            {entry.won && (
-                                              <Crown className="w-3 h-3 text-amber-400" />
-                                            )}
-                                            <span>
-                                              {member} · {entry.role}
-                                            </span>
-                                          </span>
-                                        ))
-                                    ) : Object.keys(match.winners || {})
-                                        .length > 0 ? (
-                                      Object.entries(match.winners || {}).map(
-                                        ([member, role]) => (
-                                          <span
-                                            key={member}
-                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/30 font-semibold"
-                                          >
-                                            <Shield className="w-3 h-3" />
-                                            {member} ({role})
-                                          </span>
-                                        )
-                                      )
-                                    ) : (
-                                      <span className="text-slate-500">
-                                        Nincs rögzített szerep
+                                      {Number(place) === 1 && (
+                                        <Crown className="w-3 h-3 text-amber-400" />
+                                      )}
+                                      <span>
+                                        {place}. {member}
                                       </span>
-                                    )}
-                                  </div>
+                                    </span>
+                                  ))}
+                                </div>
+                              ))}
+
+                            {gameObj?.type === 'winloss' && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                {match.results ? (
+                                  Object.entries(match.results)
+                                    .sort((a, b) => (a[1] === 'win' ? -1 : 1) - (b[1] === 'win' ? -1 : 1))
+                                    .map(([member, res]) => (
+                                      <span
+                                        key={member}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
+                                          res === 'win'
+                                            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                                            : 'bg-slate-950/80 text-slate-400 border border-slate-800'
+                                        }`}
+                                      >
+                                        {res === 'win' && <Trophy className="w-3 h-3 text-sky-400" />}
+                                        <span>{member}</span>
+                                      </span>
+                                    ))
+                                ) : (
+                                  <span className="text-slate-500">Nincs rögzített eredmény</span>
                                 )}
+                              </div>
+                            )}
+
+                            {gameObj?.type === 'cooperative' && (
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+                                  <Handshake className="w-3 h-3" />
+                                  {match.outcome || 'Nincs megadva'}
+                                </span>
+                                <span className="text-slate-400">
+                                  Résztvevők: {(match.players || []).join(', ')}
+                                </span>
+                              </div>
+                            )}
+
+                            {gameObj?.type === 'coop_rounds' && (
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-teal-500/15 text-teal-300 border border-teal-500/30 font-semibold">
+                                  <Handshake className="w-3 h-3" />
+                                  {match.roundsReached || 0}. körig jutottunk
+                                </span>
+                                <span className="text-slate-400">
+                                  Résztvevők: {(match.players || []).join(', ')}
+                                </span>
+                              </div>
+                            )}
+
+                            {gameObj?.type === 'coop_missions' && (
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-semibold ${
+                                    match.missionCompleted !== false
+                                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                      : 'bg-red-500/15 text-red-300 border-red-500/30'
+                                  }`}
+                                >
+                                  <Handshake className="w-3 h-3" />
+                                  {match.missionNumber || 1}. küldetés —{' '}
+                                  {match.missionCompleted !== false ? 'Teljesített' : 'Elbukott'}
+                                </span>
+                                <span className="text-slate-400">
+                                  Résztvevők: {(match.players || []).join(', ')}
+                                </span>
+                              </div>
+                            )}
+
+                            {gameObj?.type === 'role' && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                {match.roleEntries ? (
+                                  Object.entries(match.roleEntries)
+                                    .sort((a, b) => (b[1].won ? 1 : 0) - (a[1].won ? 1 : 0))
+                                    .map(([member, entry]) => (
+                                      <span
+                                        key={member}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
+                                          entry.won
+                                            ? 'bg-violet-500/20 text-violet-200 border border-violet-500/40'
+                                            : 'bg-slate-950/80 text-slate-400 border border-slate-800'
+                                        }`}
+                                      >
+                                        {entry.won && (
+                                          <Crown className="w-3 h-3 text-amber-400" />
+                                        )}
+                                        <span>
+                                          {member} · {entry.role}
+                                        </span>
+                                      </span>
+                                    ))
+                                ) : Object.keys(match.winners || {}).length > 0 ? (
+                                  Object.entries(match.winners || {}).map(([member, role]) => (
+                                    <span
+                                      key={member}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/30 font-semibold"
+                                    >
+                                      <Shield className="w-3 h-3" />
+                                      {member} ({role})
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-slate-500">Nincs rögzített szerep</span>
+                                )}
+                              </div>
+                            )}
                               </>
                             )}
                           </div>
@@ -6823,11 +5497,7 @@ function TimelineView({
                             <button
                               type="button"
                               onClick={() =>
-                                onDeleteMatch(
-                                  session,
-                                  match.id,
-                                  gameObj?.name || match.gameName
-                                )
+                                onDeleteMatch(session, match.id, gameObj?.name || match.gameName)
                               }
                               title="Parti törlése"
                               className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 cursor-pointer"
@@ -6941,13 +5611,7 @@ function LocationPicker({ value = '', availableLocations = [], onChange }) {
 // ============================================================================
 // ALKALOM LÉTREHOZÁSA / SZERKESZTÉSE MODAL
 // ============================================================================
-function SessionModal({
-  session,
-  nextNumber,
-  existingLocations = [],
-  onClose,
-  onSave,
-}) {
+function SessionModal({ session, nextNumber, existingLocations = [], onClose, onSave }) {
   const isNew = !session;
   const [isBonus, setIsBonus] = useState(Boolean(session?.isBonus));
   const [number, setNumber] = useState(session?.number ?? nextNumber);
@@ -6963,9 +5627,7 @@ function SessionModal({
 
   const toggleAttendee = (member) => {
     setAttendees((prev) =>
-      prev.includes(member)
-        ? prev.filter((m) => m !== member)
-        : [...prev, member]
+      prev.includes(member) ? prev.filter((m) => m !== member) : [...prev, member]
     );
   };
 
@@ -6976,9 +5638,7 @@ function SessionModal({
       session?.id ||
       (isBonus
         ? `bonusz-${Date.now().toString(36)}`
-        : `alkalom-${String(number).padStart(2, '0')}-${Date.now()
-            .toString(36)
-            .slice(-4)}`);
+        : `alkalom-${String(number).padStart(2, '0')}-${Date.now().toString(36).slice(-4)}`);
 
     await onSave(
       {
@@ -6990,7 +5650,7 @@ function SessionModal({
         attendees,
         notes: notes.trim(),
         matches: session?.matches || [],
-        seedVersion: session?.seedVersion || null,
+        seedVersion: session?.seedVersion || null
       },
       isNew
     );
@@ -7013,9 +5673,7 @@ function SessionModal({
             ) : (
               <Calendar className="w-5 h-5 text-amber-400" />
             )}
-            {isNew
-              ? 'Új alkalom rögzítése'
-              : `${formatSessionLabel(session)} szerkesztése`}
+            {isNew ? 'Új alkalom rögzítése' : `${formatSessionLabel(session)} szerkesztése`}
           </h2>
           <button
             onClick={onClose}
@@ -7076,8 +5734,7 @@ function SessionModal({
               </div>
             ) : (
               <div className="flex items-center px-3.5 py-2 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/25 text-[11px] text-fuchsia-200 leading-snug">
-                Nem növeli a sorszámot — a következő normál alkalom a(z){' '}
-                {nextNumber}. marad.
+                Nem növeli a sorszámot — a következő normál alkalom a(z) {nextNumber}. marad.
               </div>
             )}
             <div>
@@ -7166,16 +5823,11 @@ function SessionModal({
 function MatchModal({ session, match, games, onClose, onSave }) {
   const isNew = !match;
   const sortedGames = useMemo(
-    () =>
-      [...games].sort((a, b) =>
-        a.name.localeCompare(b.name, 'hu', { sensitivity: 'base' })
-      ),
+    () => [...games].sort((a, b) => a.name.localeCompare(b.name, 'hu', { sensitivity: 'base' })),
     [games]
   );
 
-  const [gameId, setGameId] = useState(
-    match?.gameId || sortedGames[0]?.id || ''
-  );
+  const [gameId, setGameId] = useState(match?.gameId || sortedGames[0]?.id || '');
   const selectedGame = useMemo(
     () => sortedGames.find((g) => g.id === gameId) || null,
     [sortedGames, gameId]
@@ -7185,8 +5837,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
   const [placements, setPlacements] = useState(() => match?.placements || {});
   // Kompetitív egyedi pontszám-oszlopok (max 3) és értékek: { [member]: { c0, c1, c2 } }
   const [scoreColumns, setScoreColumns] = useState(() => {
-    if (Array.isArray(match?.scoreColumns))
-      return match.scoreColumns.slice(0, 3);
+    if (Array.isArray(match?.scoreColumns)) return match.scoreColumns.slice(0, 3);
     if (isNew && Array.isArray(selectedGame?.scoreColumns)) {
       return selectedGame.scoreColumns.slice(0, 3);
     }
@@ -7212,16 +5863,14 @@ function MatchModal({ session, match, games, onClose, onSave }) {
   const [outcome, setOutcome] = useState(
     () => match?.outcome || selectedGame?.outcomes?.[0] || 'Győzelem'
   );
-  const [roundsReached, setRoundsReached] = useState(() =>
-    match?.roundsReached !== undefined ? Number(match.roundsReached) : 1
+  const [roundsReached, setRoundsReached] = useState(
+    () => (match?.roundsReached !== undefined ? Number(match.roundsReached) : 1)
   );
-  const [missionNumber, setMissionNumber] = useState(() =>
-    match?.missionNumber !== undefined ? Number(match.missionNumber) : 1
+  const [missionNumber, setMissionNumber] = useState(
+    () => (match?.missionNumber !== undefined ? Number(match.missionNumber) : 1)
   );
-  const [missionCompleted, setMissionCompleted] = useState(() =>
-    match?.missionCompleted !== undefined
-      ? Boolean(match.missionCompleted)
-      : true
+  const [missionCompleted, setMissionCompleted] = useState(
+    () => (match?.missionCompleted !== undefined ? Boolean(match.missionCompleted) : true)
   );
   // Szerepalapú: { [member]: { role: string, won: boolean } }
   const [roleEntries, setRoleEntries] = useState(() => {
@@ -7240,10 +5889,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
 
   // Ha játékot váltunk, frissítsük az alapértelmezett végkimenetelt
   useEffect(() => {
-    if (
-      selectedGame?.type === 'cooperative' &&
-      selectedGame.outcomes?.length > 0
-    ) {
+    if (selectedGame?.type === 'cooperative' && selectedGame.outcomes?.length > 0) {
       if (!selectedGame.outcomes.includes(outcome)) {
         setOutcome(selectedGame.outcomes[0]);
       }
@@ -7300,8 +5946,8 @@ function MatchModal({ session, match, games, onClose, onSave }) {
       ...prev,
       [member]: {
         ...(prev[member] || {}),
-        [`c${colIdx}`]: value,
-      },
+        [`c${colIdx}`]: value
+      }
     }));
   };
 
@@ -7319,9 +5965,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
 
   const togglePlayer = (member) => {
     setPlayers((prev) =>
-      prev.includes(member)
-        ? prev.filter((m) => m !== member)
-        : [...prev, member]
+      prev.includes(member) ? prev.filter((m) => m !== member) : [...prev, member]
     );
   };
 
@@ -7342,7 +5986,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
       if (!prev[member]) return prev;
       return {
         ...prev,
-        [member]: { ...prev[member], won },
+        [member]: { ...prev[member], won }
       };
     });
   };
@@ -7356,7 +6000,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
       id: match?.id || `m-${Date.now().toString(36)}`,
       gameId: selectedGame.id,
       gameName: selectedGame.name,
-      recordedType: selectedGame.type,
+      recordedType: selectedGame.type
     };
 
     let finalMatch = baseMatch;
@@ -7383,7 +6027,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
         ...baseMatch,
         placements,
         scoreColumns: cleanedCols,
-        scores: cleanedScores,
+        scores: cleanedScores
       };
     } else if (selectedGame.type === 'winloss') {
       finalMatch = { ...baseMatch, results };
@@ -7393,14 +6037,14 @@ function MatchModal({ session, match, games, onClose, onSave }) {
       finalMatch = {
         ...baseMatch,
         players,
-        roundsReached: Math.max(0, Number(roundsReached) || 0),
+        roundsReached: Math.max(0, Number(roundsReached) || 0)
       };
     } else if (selectedGame.type === 'coop_missions') {
       finalMatch = {
         ...baseMatch,
         players,
         missionNumber: Math.max(1, Number(missionNumber) || 1),
-        missionCompleted: Boolean(missionCompleted),
+        missionCompleted: Boolean(missionCompleted)
       };
     } else {
       finalMatch = { ...baseMatch, roleEntries };
@@ -7437,14 +6081,12 @@ function MatchModal({ session, match, games, onClose, onSave }) {
           </button>
         </div>
 
-        {match &&
-          selectedGame &&
-          getMatchMismatchError(match, selectedGame) && (
-            <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/40 text-xs text-red-200 leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <span>{getMatchMismatchError(match, selectedGame).message}</span>
-            </div>
-          )}
+        {match && selectedGame && getMatchMismatchError(match, selectedGame) && (
+          <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/40 text-xs text-red-200 leading-relaxed">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <span>{getMatchMismatchError(match, selectedGame).message}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Játék kiválasztása */}
@@ -7460,8 +6102,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                 setGameId(nextId);
                 setPlacements({});
                 setScoreColumns(
-                  nextGame?.type === 'competitive' &&
-                    Array.isArray(nextGame.scoreColumns)
+                  nextGame?.type === 'competitive' && Array.isArray(nextGame.scoreColumns)
                     ? nextGame.scoreColumns.slice(0, 3)
                     : []
                 );
@@ -7490,8 +6131,8 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                       Táblázat sorok (opcionális, max. 3)
                     </label>
                     <p className="text-[11px] text-slate-500">
-                      Számot és szöveget is írhatsz bele — a játék alatt lapos
-                      táblázatban jelenik meg.
+                      Számot és szöveget is írhatsz bele — a játék alatt lapos táblázatban jelenik
+                      meg.
                     </p>
                   </div>
                   {scoreColumns.length < 3 && (
@@ -7516,9 +6157,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                         <input
                           type="text"
                           value={colName}
-                          onChange={(e) =>
-                            handleRenameScoreColumn(idx, e.target.value)
-                          }
+                          onChange={(e) => handleRenameScoreColumn(idx, e.target.value)}
                           placeholder={`Sor ${idx + 1} neve`}
                           className="w-full bg-transparent text-xs font-semibold text-amber-200 placeholder-slate-500 focus:outline-none"
                         />
@@ -7550,21 +6189,14 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                         key={member}
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800"
                       >
-                        <span className="text-sm font-bold text-slate-200">
-                          {member}
-                        </span>
+                        <span className="text-sm font-bold text-slate-200">{member}</span>
                         <select
                           value={placements[member] || ''}
-                          onChange={(e) =>
-                            handlePlacementChange(member, e.target.value)
-                          }
+                          onChange={(e) => handlePlacementChange(member, e.target.value)}
                           className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
                         >
                           <option value="">Nem játszott</option>
-                          {Array.from(
-                            { length: placementCount },
-                            (_, i) => i + 1
-                          ).map((pos) => (
+                          {Array.from({ length: placementCount }, (_, i) => i + 1).map((pos) => (
                             <option key={pos} value={pos}>
                               {pos}. hely
                             </option>
@@ -7579,9 +6211,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                       <thead className="bg-slate-900 text-[10px] uppercase text-slate-400 border-b border-slate-800">
                         <tr>
                           <th className="px-3 py-2 font-semibold">Játékos</th>
-                          <th className="px-2.5 py-2 font-semibold">
-                            Helyezés
-                          </th>
+                          <th className="px-2.5 py-2 font-semibold">Helyezés</th>
                           {scoreColumns.map((colName, idx) => (
                             <th
                               key={idx}
@@ -7596,33 +6226,24 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                         {CLUB_MEMBERS.map((member) => {
                           const played = Boolean(placements[member]);
                           return (
-                            <tr
-                              key={member}
-                              className={played ? 'bg-slate-900/30' : ''}
-                            >
+                            <tr key={member} className={played ? 'bg-slate-900/30' : ''}>
                               <td className="px-3 py-2 font-bold text-slate-200 whitespace-nowrap">
                                 {member}
                               </td>
                               <td className="px-2.5 py-2">
                                 <select
                                   value={placements[member] || ''}
-                                  onChange={(e) =>
-                                    handlePlacementChange(
-                                      member,
-                                      e.target.value
-                                    )
-                                  }
+                                  onChange={(e) => handlePlacementChange(member, e.target.value)}
                                   className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-amber-500"
                                 >
                                   <option value="">Nem játszott</option>
-                                  {Array.from(
-                                    { length: placementCount },
-                                    (_, i) => i + 1
-                                  ).map((pos) => (
-                                    <option key={pos} value={pos}>
-                                      {pos}. hely
-                                    </option>
-                                  ))}
+                                  {Array.from({ length: placementCount }, (_, i) => i + 1).map(
+                                    (pos) => (
+                                      <option key={pos} value={pos}>
+                                        {pos}. hely
+                                      </option>
+                                    )
+                                  )}
                                 </select>
                               </td>
                               {scoreColumns.map((colName, idx) => (
@@ -7632,11 +6253,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                                     disabled={!played}
                                     value={scores?.[member]?.[`c${idx}`] ?? ''}
                                     onChange={(e) =>
-                                      handleScoreChange(
-                                        member,
-                                        idx,
-                                        e.target.value
-                                      )
+                                      handleScoreChange(member, idx, e.target.value)
                                     }
                                     placeholder={played ? 'Szám / szöveg' : ''}
                                     className={`w-24 sm:w-28 px-2.5 py-1.5 rounded-lg border text-xs font-medium focus:outline-none ${
@@ -7672,9 +6289,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                       key={member}
                       className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800"
                     >
-                      <span className="text-sm font-bold text-slate-200">
-                        {member}
-                      </span>
+                      <span className="text-sm font-bold text-slate-200">{member}</span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -7725,22 +6340,20 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                   Végkimenetel
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {(selectedGame.outcomes || ['Győzelem', 'Vereség']).map(
-                    (oc) => (
-                      <button
-                        key={oc}
-                        type="button"
-                        onClick={() => setOutcome(oc)}
-                        className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                          outcome === oc
-                            ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-                        }`}
-                      >
-                        {oc}
-                      </button>
-                    )
-                  )}
+                  {(selectedGame.outcomes || ['Győzelem', 'Vereség']).map((oc) => (
+                    <button
+                      key={oc}
+                      type="button"
+                      onClick={() => setOutcome(oc)}
+                      className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        outcome === oc
+                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      {oc}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -7784,9 +6397,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                     min="0"
                     max="999"
                     value={roundsReached}
-                    onChange={(e) =>
-                      setRoundsReached(Math.max(0, Number(e.target.value) || 0))
-                    }
+                    onChange={(e) => setRoundsReached(Math.max(0, Number(e.target.value) || 0))}
                     className="w-32 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-base font-bold text-teal-300 focus:outline-none focus:border-teal-500"
                   />
                   <span className="text-sm text-slate-400">kör / pont</span>
@@ -7834,11 +6445,7 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                       min="1"
                       max="999"
                       value={missionNumber}
-                      onChange={(e) =>
-                        setMissionNumber(
-                          Math.max(1, Number(e.target.value) || 1)
-                        )
-                      }
+                      onChange={(e) => setMissionNumber(Math.max(1, Number(e.target.value) || 1))}
                       className="w-28 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-base font-bold text-lime-300 focus:outline-none focus:border-lime-500"
                     />
                     <span className="text-sm text-slate-400">. küldetés</span>
@@ -7928,24 +6535,17 @@ function MatchModal({ session, match, games, onClose, onSave }) {
 
                       <select
                         value={entry?.role || ''}
-                        onChange={(e) =>
-                          handleRoleChange(member, e.target.value)
-                        }
+                        onChange={(e) => handleRoleChange(member, e.target.value)}
                         className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-violet-500"
                       >
                         <option value="">Nem játszott</option>
-                        {(
-                          selectedGame.roles || [
-                            'Sheriff',
-                            'Deputy',
-                            'Bandita',
-                            'Renegát',
-                          ]
-                        ).map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
+                        {(selectedGame.roles || ['Sheriff', 'Deputy', 'Bandita', 'Renegát']).map(
+                          (r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          )
+                        )}
                       </select>
 
                       <div className="flex items-center gap-1 shrink-0">
@@ -7957,8 +6557,8 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                             !entry
                               ? 'bg-slate-900/40 border-slate-800/50 text-slate-600 cursor-not-allowed'
                               : !entry.won
-                              ? 'bg-red-500/20 border-red-500/50 text-red-300 cursor-pointer'
-                              : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300 cursor-pointer'
+                                ? 'bg-red-500/20 border-red-500/50 text-red-300 cursor-pointer'
+                                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300 cursor-pointer'
                           }`}
                         >
                           Vesztett
@@ -7971,8 +6571,8 @@ function MatchModal({ session, match, games, onClose, onSave }) {
                             !entry
                               ? 'bg-slate-900/40 border-slate-800/50 text-slate-600 cursor-not-allowed'
                               : entry.won
-                              ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 cursor-pointer'
-                              : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300 cursor-pointer'
+                                ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 cursor-pointer'
+                                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300 cursor-pointer'
                           }`}
                         >
                           Nyert
@@ -8014,19 +6614,9 @@ const PLAYER_CHART_METRICS = [
   { key: 'wins', label: 'Győzelmek', unit: 'győzelem', color: '#f59e0b' },
   { key: 'winRate', label: 'Győzelmi arány', unit: '%', color: '#38bdf8' },
   { key: 'totalPlays', label: 'Játszmák', unit: 'játszma', color: '#a78bfa' },
-  {
-    key: 'bestPlayerCount',
-    label: 'Legjobb játékos',
-    unit: 'játék',
-    color: '#34d399',
-  },
-  {
-    key: 'hostedCount',
-    label: 'Házigazdaság',
-    unit: 'alkalom',
-    color: '#fb7185',
-  },
-  { key: 'ownedGamesCount', label: 'Társasok', unit: 'db', color: '#fbbf24' },
+  { key: 'bestPlayerCount', label: 'Legjobb játékos', unit: 'játék', color: '#34d399' },
+  { key: 'hostedCount', label: 'Házigazdaság', unit: 'alkalom', color: '#fb7185' },
+  { key: 'ownedGamesCount', label: 'Társasok', unit: 'db', color: '#fbbf24' }
 ];
 
 const MEMBER_AVATAR_COLORS = {
@@ -8035,21 +6625,15 @@ const MEMBER_AVATAR_COLORS = {
   BAKAI: 'from-emerald-400 to-teal-600',
   DANI: 'from-violet-400 to-purple-600',
   DIMDOM: 'from-rose-400 to-pink-600',
-  ZÉTI: 'from-yellow-400 to-amber-600',
+  ZÉTI: 'from-yellow-400 to-amber-600'
 };
 
-function PlayersView({
-  playerStats,
-  totalSessionsCount,
-  totalGamesCount,
-  onOpenGame,
-}) {
+function PlayersView({ playerStats, totalSessionsCount, totalGamesCount, onOpenGame }) {
   const [chartMetric, setChartMetric] = useState('wins');
   const [expandedMember, setExpandedMember] = useState(null);
 
   const activeMetric =
-    PLAYER_CHART_METRICS.find((m) => m.key === chartMetric) ||
-    PLAYER_CHART_METRICS[0];
+    PLAYER_CHART_METRICS.find((m) => m.key === chartMetric) || PLAYER_CHART_METRICS[0];
 
   const chartData = useMemo(() => {
     return [...playerStats]
@@ -8059,7 +6643,7 @@ function PlayersView({
         value:
           chartMetric === 'winRate'
             ? Number(p.winRate.toFixed(1))
-            : Number(p[chartMetric]) || 0,
+            : Number(p[chartMetric]) || 0
       }));
   }, [playerStats, chartMetric]);
 
@@ -8069,12 +6653,10 @@ function PlayersView({
       <div className="flex items-start gap-3 px-4 py-3 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs sm:text-sm text-slate-300">
         <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
         <p>
-          A <strong className="text-white">Tagok</strong> statisztikái élőben
-          számolódnak az <strong className="text-amber-300">Idővonal</strong> (
-          {totalSessionsCount} alkalom) és a{' '}
-          <strong className="text-amber-300">Polc</strong> ({totalGamesCount}{' '}
-          játék) adataiból. A győzelmekbe a kooperatív játékok nem számítanak
-          bele.
+          A <strong className="text-white">Tagok</strong> statisztikái élőben számolódnak az{' '}
+          <strong className="text-amber-300">Idővonal</strong> ({totalSessionsCount} alkalom) és a{' '}
+          <strong className="text-amber-300">Polc</strong> ({totalGamesCount} játék) adataiból. A
+          győzelmekbe a kooperatív játékok nem számítanak bele.
         </p>
       </div>
 
@@ -8139,13 +6721,11 @@ function PlayersView({
                   border: '1px solid #334155',
                   borderRadius: '12px',
                   fontSize: '12px',
-                  color: '#f8fafc',
+                  color: '#f8fafc'
                 }}
                 formatter={(value) => [
-                  `${value}${
-                    activeMetric.unit === '%' ? '%' : ` ${activeMetric.unit}`
-                  }`,
-                  activeMetric.label,
+                  `${value}${activeMetric.unit === '%' ? '%' : ` ${activeMetric.unit}`}`,
+                  activeMetric.label
                 ]}
               />
               <Bar dataKey="value" radius={[0, 8, 8, 0]} barSize={22}>
@@ -8190,8 +6770,7 @@ function PlayersView({
                       {player.name}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Részvétel: {attendancePct}% ({player.attendances}/
-                      {totalSessionsCount})
+                      Részvétel: {attendancePct}% ({player.attendances}/{totalSessionsCount})
                     </p>
                   </div>
                 </div>
@@ -8201,9 +6780,7 @@ function PlayersView({
                     Win Rate
                   </span>
                   <span className="text-sm font-black text-amber-400">
-                    {player.nonCoopPlays > 0
-                      ? `${player.winRate.toFixed(1)}%`
-                      : '–'}
+                    {player.nonCoopPlays > 0 ? `${player.winRate.toFixed(1)}%` : '–'}
                   </span>
                 </div>
               </div>
@@ -8231,10 +6808,7 @@ function PlayersView({
                   </div>
                   <p className="text-lg font-black text-white mt-1">
                     {player.totalPlays}
-                    <span className="text-xs font-medium text-slate-500">
-                      {' '}
-                      parti
-                    </span>
+                    <span className="text-xs font-medium text-slate-500"> parti</span>
                   </p>
                 </div>
 
@@ -8258,10 +6832,7 @@ function PlayersView({
                   </div>
                   <p className="text-lg font-black text-emerald-300 mt-1">
                     {player.bestPlayerCount}
-                    <span className="text-xs font-medium text-slate-500">
-                      {' '}
-                      játék
-                    </span>
+                    <span className="text-xs font-medium text-slate-500"> játék</span>
                   </p>
                 </div>
 
@@ -8272,10 +6843,7 @@ function PlayersView({
                   </div>
                   <p className="text-lg font-black text-white mt-1">
                     {player.hostedCount}
-                    <span className="text-xs font-medium text-slate-500">
-                      {' '}
-                      alkalom
-                    </span>
+                    <span className="text-xs font-medium text-slate-500"> alkalom</span>
                   </p>
                 </div>
 
@@ -8286,10 +6854,7 @@ function PlayersView({
                   </div>
                   <p className="text-lg font-black text-white mt-1">
                     {player.ownedGamesCount}
-                    <span className="text-xs font-medium text-slate-500">
-                      {' '}
-                      db
-                    </span>
+                    <span className="text-xs font-medium text-slate-500"> db</span>
                   </p>
                 </div>
               </div>
@@ -8304,9 +6869,7 @@ function PlayersView({
                   <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedMember(isExpanded ? null : player.name)
-                      }
+                      onClick={() => setExpandedMember(isExpanded ? null : player.name)}
                       className="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-amber-300 transition-colors cursor-pointer"
                     >
                       <span className="flex items-center gap-1.5">
@@ -8353,35 +6916,18 @@ function PlayersView({
             <thead className="bg-slate-950 text-slate-400 text-xs uppercase border-b border-slate-800">
               <tr>
                 <th className="px-4 py-3 font-semibold">Tag</th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Részvétel
-                </th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Játszmák
-                </th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Győzelmek
-                </th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Win Rate
-                </th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Legjobb játékos
-                </th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Házigazda
-                </th>
-                <th className="px-3 py-3 text-center font-semibold">
-                  Társasok
-                </th>
+                <th className="px-3 py-3 text-center font-semibold">Részvétel</th>
+                <th className="px-3 py-3 text-center font-semibold">Játszmák</th>
+                <th className="px-3 py-3 text-center font-semibold">Győzelmek</th>
+                <th className="px-3 py-3 text-center font-semibold">Win Rate</th>
+                <th className="px-3 py-3 text-center font-semibold">Legjobb játékos</th>
+                <th className="px-3 py-3 text-center font-semibold">Házigazda</th>
+                <th className="px-3 py-3 text-center font-semibold">Társasok</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
               {playerStats.map((p) => (
-                <tr
-                  key={p.name}
-                  className="hover:bg-slate-800/30 transition-colors"
-                >
+                <tr key={p.name} className="hover:bg-slate-800/30 transition-colors">
                   <td className="px-4 py-3 font-bold text-white">{p.name}</td>
                   <td className="px-3 py-3 text-center text-slate-200 font-medium">
                     {p.attendances} / {totalSessionsCount}
@@ -8389,18 +6935,14 @@ function PlayersView({
                   <td className="px-3 py-3 text-center text-slate-200 font-medium">
                     {p.totalPlays}
                   </td>
-                  <td className="px-3 py-3 text-center text-amber-300 font-bold">
-                    {p.wins}
-                  </td>
+                  <td className="px-3 py-3 text-center text-amber-300 font-bold">{p.wins}</td>
                   <td className="px-3 py-3 text-center text-slate-300">
                     {p.nonCoopPlays > 0 ? `${p.winRate.toFixed(1)}%` : '–'}
                   </td>
                   <td className="px-3 py-3 text-center text-emerald-300 font-bold">
                     {p.bestPlayerCount}
                   </td>
-                  <td className="px-3 py-3 text-center text-slate-200">
-                    {p.hostedCount}
-                  </td>
+                  <td className="px-3 py-3 text-center text-slate-200">{p.hostedCount}</td>
                   <td className="px-3 py-3 text-center text-sky-300 font-bold">
                     {p.ownedGamesCount}
                   </td>
