@@ -29,7 +29,6 @@ import {
   X,
   Upload,
   Check,
-  RotateCcw,
   Crown,
   Dices,
   Sparkles,
@@ -39,8 +38,6 @@ import {
   Calendar,
   MapPin,
   LayoutGrid,
-  Clock,
-  Info,
   Home
 } from 'lucide-react';
 import {
@@ -1948,7 +1945,6 @@ export default function App() {
   // Polc modálok és visszajelzések állapota
   const [selectedGameId, setSelectedGameId] = useState(null);
   const [showNewGameModal, setShowNewGameModal] = useState(false);
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const hasSeededRef = useRef(false);
   const hasSeededTimelineRef = useRef(false);
@@ -2557,15 +2553,6 @@ export default function App() {
 
           {/* Jobb oldali műveletek */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setShowResetConfirm(true)}
-              title="Adatok visszaállítása (88 játék + 10 alkalom)"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-              <span>Visszaállítás</span>
-            </button>
-
             {activeTab === 'polc' && (
               <button
                 onClick={() => setShowNewGameModal(true)}
@@ -2601,27 +2588,6 @@ export default function App() {
 
         {activeTab === 'polc' ? (
           <>
-            {/* ÉLŐ SZINKRON TÁJÉKOZTATÓ SÁV */}
-            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>
-                  A Polc összes statisztikája (játszmaszámok és helyezések) élőben az{' '}
-                  <strong className="text-amber-300">Idővonal</strong> ({summaryStats.totalSessions}{' '}
-                  alkalom
-                  {summaryStats.bonusSessions > 0 ? ` + ${summaryStats.bonusSessions} bónusz` : ''})
-                  partijaiból számolódik.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('idovonal')}
-                className="text-amber-400 hover:text-amber-300 font-bold underline underline-offset-2 shrink-0 text-left sm:text-right cursor-pointer"
-              >
-                Ugrás az Idővonalra →
-              </button>
-            </div>
-
             {/* SZŰRŐ ÉS KERESŐ SÁV */}
             <section className="mb-6 p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80">
               <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
@@ -2702,15 +2668,6 @@ export default function App() {
                       </option>
                     </select>
                   </div>
-
-                  {/* Mobil visszaállítás gomb */}
-                  <button
-                    onClick={() => setShowResetConfirm(true)}
-                    className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-medium text-slate-300"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                    Visszaállítás
-                  </button>
                 </div>
               </div>
             </section>
@@ -2810,8 +2767,6 @@ export default function App() {
              ================================================================ */
           <TimelineView
             sessions={filteredSessions}
-            allSessionsCount={summaryStats.totalSessions}
-            bonusSessionsCount={summaryStats.bonusSessions}
             games={games}
             searchQuery={timelineSearch}
             onSearchChange={setTimelineSearch}
@@ -2832,7 +2787,6 @@ export default function App() {
           <PlayersView
             playerStats={playerStats}
             totalSessionsCount={sessions.length}
-            totalGamesCount={games.length}
             onOpenGame={(gameId) => setSelectedGameId(gameId)}
           />
         )}
@@ -2888,42 +2842,6 @@ export default function App() {
             if (ok) setMatchModalState(null);
           }}
         />
-      )}
-
-      {/* TELJES ADATBÁZIS VISSZAÁLLÍTÁSA MEGERŐSÍTŐ MODAL */}
-      {showResetConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center gap-3 text-amber-400 mb-3">
-              <RotateCcw className="w-6 h-6" />
-              <h3 className="text-lg font-bold text-white">
-                Polc és Idővonal visszaállítása
-              </h3>
-            </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-6">
-              Biztosan visszaállítod a 88 játékot és az első 10 alkalom adatait? A Polc
-              statisztikái ezután automatikusan a 10 alkalom alapján frissülnek.
-            </p>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                onClick={() => setShowResetConfirm(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 cursor-pointer"
-              >
-                Mégse
-              </button>
-              <button
-                onClick={async () => {
-                  setShowResetConfirm(false);
-                  await seedInitialGames(false);
-                  await seedInitialSessions(true);
-                }}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold cursor-pointer"
-              >
-                Visszaállítás
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* TOAST ÉRTESÍTÉS */}
@@ -3640,16 +3558,6 @@ function GameDetailModal({ game, sessions = [], existingOwners = [], onClose, on
                   </div>
                 </div>
               )}
-
-              {/* Tájékoztató: statisztikák az idővonalról jönnek */}
-              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90">
-                <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>
-                  A játszmák száma és a klubtagok helyezései automatikusan az{' '}
-                  <strong>Idővonal</strong> fülön rögzített partikból számolódnak. Új eredmény
-                  rögzítéséhez adj hozzá egy partit valamelyik alkalomhoz az Idővonalon!
-                </span>
-              </div>
 
               {/* Szerkesztő lábléc gombok */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
@@ -4919,8 +4827,6 @@ function NewGameModal({ existingOwners = [], onClose, onCreate }) {
 // ============================================================================
 function TimelineView({
   sessions,
-  allSessionsCount,
-  bonusSessionsCount = 0,
   games,
   searchQuery,
   onSearchChange,
@@ -4993,23 +4899,6 @@ function TimelineView({
           </p>
         </div>
       )}
-
-      {/* Mintaadat tájékoztató banner */}
-      <div className="flex items-start gap-3 px-4 py-3 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs sm:text-sm text-slate-300">
-        <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-        <p>
-          Az <strong className="text-white">Idővonal</strong> jelenleg{' '}
-          <strong className="text-amber-300">{allSessionsCount} alkalmat</strong>
-          {bonusSessionsCount > 0 && (
-            <>
-              {' '}
-              és <strong className="text-fuchsia-300">{bonusSessionsCount} bónusz alkalmat</strong>
-            </>
-          )}{' '}
-          tartalmaz. Minden itt rögzített, módosított vagy törölt parti azonnal frissíti a{' '}
-          <strong className="text-white">Polc</strong> statisztikáit és ranglistáit.
-        </p>
-      </div>
 
       {/* Összesítő kártyák */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -6670,7 +6559,7 @@ const MEMBER_AVATAR_COLORS = {
   ZÉTI: 'from-yellow-400 to-amber-600'
 };
 
-function PlayersView({ playerStats, totalSessionsCount, totalGamesCount, onOpenGame }) {
+function PlayersView({ playerStats, totalSessionsCount, onOpenGame }) {
   const [chartMetric, setChartMetric] = useState('wins');
   const [expandedMember, setExpandedMember] = useState(null);
 
@@ -6691,17 +6580,6 @@ function PlayersView({ playerStats, totalSessionsCount, totalGamesCount, onOpenG
 
   return (
     <div className="space-y-6">
-      {/* Tájékoztató sáv */}
-      <div className="flex items-start gap-3 px-4 py-3 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs sm:text-sm text-slate-300">
-        <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-        <p>
-          A <strong className="text-white">Tagok</strong> statisztikái élőben számolódnak az{' '}
-          <strong className="text-amber-300">Idővonal</strong> ({totalSessionsCount} alkalom) és a{' '}
-          <strong className="text-amber-300">Polc</strong> ({totalGamesCount} játék) adataiból. A
-          győzelmekbe a kooperatív játékok nem számítanak bele.
-        </p>
-      </div>
-
       {/* Összehasonlító grafikon metrika-választóval */}
       <section className="p-5 rounded-2xl bg-slate-900/70 border border-slate-800/90 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
